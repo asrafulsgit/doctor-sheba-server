@@ -304,7 +304,7 @@ const getAllPaymentsService = async (queryParams: GetPaymentsQuery) => {
         ],
       }
     : {};
-  console.log(startDate);
+
   if (startDate || endDate) {
     where.updatedAt = where.updatedAt || {};
     where.updatedAt = {};
@@ -345,7 +345,6 @@ const getAllPaymentsService = async (queryParams: GetPaymentsQuery) => {
     }),
   ]);
 
-  // Current running month
   const now = new Date();
 
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -584,6 +583,98 @@ const getRefundsService = async (user: JwtPayload, query: GetRefundsQuery) => {
       limit,
       totalPages: Math.ceil(total / limit),
     },
+  };
+};
+
+const getAllPaymentReviewsService = async (query: GetPaymentsQuery) => {
+  const { page, limit } = query;
+
+  const queryBuilder = new QueryBuilder(query);
+
+  const { where, options } = queryBuilder.filter().sort().pagination().build();
+
+  // nested search conditions
+  const searchTerm = query.searchTerm?.trim();
+
+  const conditions: Prisma.PaymentReviewWhereInput = {
+    ...where,
+  };
+
+  if (searchTerm) {
+    conditions.payment = {
+      is: {
+        OR: [
+          {
+            transactionId: {
+              contains: searchTerm,
+              mode: "insensitive",
+            },
+          },
+          {
+            appointment: {
+              is: {
+                patient: {
+                  is: {
+                    name: {
+                      contains: searchTerm,
+                      mode: "insensitive",
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            appointment: {
+              is: {
+                doctor: {
+                  is: {
+                    name: {
+                      contains: searchTerm,
+                      mode: "insensitive",
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  const [reviews, total] = await prisma.$transaction([
+    prisma.paymentReview.findMany({
+      where: conditions,
+      include: {
+        payment: {
+          select: {
+            appointment: {
+              select: {
+                doctor: true,
+                patient: true,
+                schedule: true,
+              },
+            },
+          },
+        }
+      },
+      ...options,
+    }),
+
+    prisma.paymentReview.count({
+      where: conditions,
+    }),
+  ]);
+
+  return {
+    meta: {
+      total,
+      page: Number(page) || 1,
+      limit: Number(limit) || 10,
+      totalPages: Math.ceil(total / (Number(limit) || 10)),
+    },
+    data: reviews,
   };
 };
 
@@ -1170,5 +1261,6 @@ export const paymentServices = {
   getDoctorEarningsService,
   getAllPaymentsService,
   getRefundsService,
+  getAllPaymentReviewsService,
   getPaymentInvoiceService,
 };

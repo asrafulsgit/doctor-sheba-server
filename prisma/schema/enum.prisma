@@ -71,3 +71,9 @@ enum RefundStatus {
   SUCCEEDED
   FAILED
 }
+
+enum PaymentReviewStatus {
+  PENDING
+  REFUND_APPROVED
+  REFUND_REJECTED
+}

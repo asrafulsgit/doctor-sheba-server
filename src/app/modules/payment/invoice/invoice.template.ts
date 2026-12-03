@@ -75,7 +75,7 @@ const defaultColors = {
 const defaultSettings: CompanySettings = {
   name: "Doctor",
   nameAccent: "Sheba",
-  logo: "https://i.ibb.co.com/hFqGjh62/logo.png", // URL or Buffer; omit to use the built-in mark
+  logo: "https://i.ibb.co.com/hFqGjh62/logo.png", 
   tagline: "Your healthcare, made simpler.",
   thankYou: "Thank you for choosing DoctorSheba.",
   footer:

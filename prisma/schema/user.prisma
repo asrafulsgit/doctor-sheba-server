@@ -9,11 +9,12 @@ model User {
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
-  admin   Admin?
-  doctor  Doctor?
-  patient Patient?
-  helth_tip HealthTip[]
-  healthTipViews HealthTipView[]
+  admin              Admin?
+  doctor             Doctor?
+  patient            Patient?
+  helth_tip          HealthTip[]
+  healthTipViews     HealthTipView[]
+  paymentReviewsMade PaymentReview[] @relation("PaymentReviewAdmin")
 
   @@map("users")
 }

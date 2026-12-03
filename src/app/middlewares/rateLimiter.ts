@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
-import { checkSlidingWindow, SlidingWindowResult } from "../config/rateLimit";
+import { checkSlidingWindow, SlidingWindowResult } from "../utils/rateLimit";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// Types
 
 export interface RateLimitInfo {
   limit: number;
@@ -20,7 +20,7 @@ export interface RateLimitOptions {
   trustProxy?: boolean;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// Helpers
 
 function getClientIp(req: Request, trustProxy: boolean): string {
   if (trustProxy) {
@@ -51,8 +51,6 @@ function defaultOnLimitReached(
     retryAfter: retryAfterSec,
   });
 }
-
-// ─── Factory ──────────────────────────────────────────────────────────────────
 
 export function createRateLimitMiddleware(
   opts: RateLimitOptions = {},

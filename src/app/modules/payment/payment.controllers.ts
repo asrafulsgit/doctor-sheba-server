@@ -88,6 +88,20 @@ const getPaymentInvoiceController = catchAsync(async (req, res) => {
     return res.status(httpStatus.OK).send(pdfBuffer);
 });
 
+const getAllPaymentReviewsController = catchAsync(
+  async (req: Request, res: Response) => {
+    const result = await paymentServices.getAllPaymentReviewsService(req.query);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: "Payment reviews retrieved successfully",
+      data: result.data,
+      meta: result.meta,
+    });
+  },
+);
+
 
 
 export const paymentControllers = {
@@ -95,5 +109,6 @@ export const paymentControllers = {
   getDoctorEarningsController,
   getAllPaymentsController,
   getRefundsController,
-  getPaymentInvoiceController
+  getPaymentInvoiceController,
+  getAllPaymentReviewsController
 };

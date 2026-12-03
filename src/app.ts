@@ -11,7 +11,7 @@ import "./app/workers/refund.workers";
 // import "./app/modules/payment/invoice/test";
 // import "./app/modules/prescription/test";
 import { stripeWebhook } from "./app/modules/payment/payment.services";
-import rateLimitConfig from "./app/config/rateLimt";
+import rateLimitConfig from "./app/config/rateLimit";
 import { createRateLimitMiddleware } from "./app/middlewares/rateLimiter";
 import { googleRouter } from "./app/modules/appointment/googleCalendar/googleCalender.routes";
 

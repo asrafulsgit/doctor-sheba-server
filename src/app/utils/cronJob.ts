@@ -14,4 +14,10 @@ cron.schedule("* * * * *", async () => {
   } catch (error: any) {
     console.error("Error checking appointment attendance:", error.message);
   }
+
+  try {
+    await appointmentServices.recoverMissingMeetingJobsService();
+  } catch (error: any) {
+    console.error("Error recovering meeting jobs:", error.message);
+  }
 });

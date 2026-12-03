@@ -22,6 +22,12 @@ router.get(
   validateRequest(paymentValidators.getPaymentsValidation),
   paymentControllers.getAllPaymentsController,
 );
+router.get(
+  "/reviews",
+  authentication(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validateRequest(paymentValidators.getPaymentsValidation),
+  paymentControllers.getAllPaymentReviewsController,
+);
 
 // doctor
 router.get(

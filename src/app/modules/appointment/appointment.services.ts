@@ -8,11 +8,13 @@ import QueryBuilder from "../../utils/queryBuilder";
 import {
   AppointmentStatus,
   AttendanceStatus,
+  PaymentReviewStatus,
   PaymentStatus,
   RefundStatus,
   UserRole,
+  videoCallingStatus,
 } from "@prisma/client";
-import { refundQueue } from "../../utils/queues";
+import { meetingQueue, refundQueue } from "../../utils/queues";
 import { format } from "date-fns";
 
 const createAppointmentService = async (
@@ -646,6 +648,7 @@ const cancelUnpaidAppointmentsService = async () => {
   });
 };
 
+
 const checkExpiredAppointmentsAttendanceService = async () => {
   const now = new Date();
 
@@ -675,6 +678,7 @@ const checkExpiredAppointmentsAttendanceService = async () => {
 
   let processed = 0;
   let refunded = 0;
+  let reviewCreated = 0;
 
   for (const appointment of appointments) {
     const doctorJoined = !!appointment.doctorJoinedAt;
@@ -693,6 +697,8 @@ const checkExpiredAppointmentsAttendanceService = async () => {
     }
 
     let refundId: string | null = null;
+    let paymentReviewCreated = false;
+ 
     const finalized = await prisma.$transaction(async (tx) => {
       const updated = await tx.appointment.updateMany({
         where: {
@@ -711,7 +717,10 @@ const checkExpiredAppointmentsAttendanceService = async () => {
 
       if (updated.count === 0) return false;
 
-      if (attendanceStatus === AttendanceStatus.DOCTOR_ABSENT) {
+      if (
+        attendanceStatus === AttendanceStatus.DOCTOR_ABSENT ||
+        attendanceStatus === AttendanceStatus.BOTH_ABSENT
+      ) {
         const payment = await tx.payment.findFirst({
           where: {
             appointmentId: appointment.id,
@@ -726,21 +735,37 @@ const checkExpiredAppointmentsAttendanceService = async () => {
           );
         }
 
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: PaymentStatus.REFUND_PENDING },
-        });
+        if (attendanceStatus === AttendanceStatus.DOCTOR_ABSENT) {
+          await tx.payment.update({
+            where: { id: payment.id },
+            data: { status: PaymentStatus.REFUND_PENDING },
+          });
 
-        const refund = await tx.refund.create({
-          data: {
-            paymentId: payment.id,
-            amount: payment.amount,
-            reason: "Doctor absent",
-            status: RefundStatus.PENDING,
-          },
-        });
+          const refund = await tx.refund.create({
+            data: {
+              paymentId: payment.id,
+              amount: payment.amount,
+              reason: "Doctor absent",
+              status: RefundStatus.PENDING,
+            },
+          });
 
-        refundId = refund.id;
+          refundId = refund.id;
+        } else {
+          const review = await tx.paymentReview.upsert({
+            where: {
+              paymentId: payment.id,
+            },
+            update: {},
+            create: {
+              paymentId: payment.id,
+              status: PaymentReviewStatus.PENDING,
+              reason: "Both absent",
+            },
+          });
+
+          paymentReviewCreated = review.status === PaymentReviewStatus.PENDING;
+        }
       }
 
       return true;
@@ -766,6 +791,10 @@ const checkExpiredAppointmentsAttendanceService = async () => {
 
       refunded++;
     }
+
+    if (paymentReviewCreated) {
+      reviewCreated++;
+    }
   }
 
   console.log({
@@ -773,13 +802,48 @@ const checkExpiredAppointmentsAttendanceService = async () => {
     totalFound: appointments.length,
     totalProcessed: processed,
     totalRefundsQueued: refunded,
+    totalPaymentReviewsCreated: reviewCreated,
   });
 
   return {
     totalFound: appointments.length,
     totalProcessed: processed,
     totalRefundsQueued: refunded,
+    totalPaymentReviewsCreated: reviewCreated,
   };
+};
+
+
+const recoverMissingMeetingJobsService = async () => {
+  const appointments = await prisma.appointment.findMany({
+    where: {
+      paymentStatus: PaymentStatus.PAID,
+      status: AppointmentStatus.SCHEDULED,
+      videoCallingStatus: {
+        in: [videoCallingStatus.PENDING, videoCallingStatus.FAILED],
+      },
+      videoCallingLink: null,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  for (const appointment of appointments) {
+    await meetingQueue.add(
+      "create-google-meet",
+      { appointmentId: appointment.id },
+      {
+        jobId: `google-meet-${appointment.id}`,
+        attempts: 5,
+        backoff: {
+          type: "exponential",
+          delay: 5000,
+        },
+        removeOnComplete: true,
+      },
+    );
+  }
 };
 
 export const appointmentServices = {
@@ -791,4 +855,5 @@ export const appointmentServices = {
   updateAppointmentStatusService,
   cancelUnpaidAppointmentsService,
   checkExpiredAppointmentsAttendanceService,
+  recoverMissingMeetingJobsService,
 };
