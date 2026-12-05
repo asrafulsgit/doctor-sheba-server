@@ -89,6 +89,7 @@ const updateAppointmentStatusController = catchAsync(
   async (req: Request, res: Response) => {
     const user = req.user as JwtPayload;
     const appointmentId = req.params.id as string;
+
     const appointment =
       await appointmentServices.updateAppointmentStatusService(
         appointmentId,

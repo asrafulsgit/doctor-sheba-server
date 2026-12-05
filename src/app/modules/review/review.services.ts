@@ -6,67 +6,87 @@ import httpStatus from "http-status";
 import { AppointmentStatus, PaymentStatus, UserRole } from "@prisma/client";
 import { JwtPayload } from "jsonwebtoken";
 import { CreateReviewInput, GetMyReviewsQueryInput } from "./review.validation";
+import { Prisma } from "@prisma/client";
 
 const createReviewService = async (
   user: JwtPayload,
   payload: CreateReviewInput,
 ) => {
-  const patientData = await prisma.patient.findUniqueOrThrow({
-    where: {
-      email: user?.email,
-    },
+  const patient = await prisma.patient.findUniqueOrThrow({
+    where: { email: user.email },
   });
 
-  const appointmentData = await prisma.appointment.findUniqueOrThrow({
+  const existingReview = await prisma.review.findUnique({
     where: {
-      id: payload.appointmentId,
+      patientId_doctorId: {
+        patientId: patient.id,
+        doctorId: payload.doctorId,
+      },
     },
+    select: { id: true },
   });
 
-  if (appointmentData.paymentStatus !== PaymentStatus.PAID) {
+  if (existingReview) {
     throw new AppError(
-      httpStatus.BAD_REQUEST,
-      "Payment must be completed before submitting a review",
-    );
-  }
-  if (appointmentData.status !== AppointmentStatus.COMPLETED) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      "Appointment must be completed before submitting a review",
+      httpStatus.CONFLICT,
+      "You have already reviewed this doctor",
     );
   }
 
-  if (!(patientData.id === appointmentData.patientId)) {
-    throw new AppError(httpStatus.BAD_REQUEST, "This is not your appointment!");
+  const eligibleAppointment = await prisma.appointment.findFirst({
+    where: {
+      patientId: patient.id,
+      doctorId: payload.doctorId,
+      status: AppointmentStatus.COMPLETED,
+      paymentStatus: PaymentStatus.PAID,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+
+  if (!eligibleAppointment) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      "You can review a doctor only after completing a paid appointment with them",
+    );
   }
 
-  await prisma.$transaction(async (tx) => {
-    const result = await tx.review.create({
-      data: {
-        appointmentId: appointmentData.id,
-        doctorId: appointmentData.doctorId,
-        patientId: appointmentData.patientId,
-        rating: payload.rating,
-        comment: payload.comment,
-      },
-    });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const review = await tx.review.create({
+        data: {
+          patientId: patient.id,
+          doctorId: payload.doctorId,
+          appointmentId: eligibleAppointment.id,
+          rating: payload.rating,
+          comment: payload.comment,
+        },
+      });
 
-    const averageRating = await tx.review.aggregate({
-      where: { doctorId: result.doctorId },
-      _avg: {
-        rating: true,
-      },
-    });
+      const { _avg } = await tx.review.aggregate({
+        where: { doctorId: payload.doctorId },
+        _avg: { rating: true },
+      });
 
-    await tx.doctor.update({
-      where: {
-        id: result.doctorId,
-      },
-      data: {
-        averageRating: averageRating._avg.rating as number,
-      },
+      await tx.doctor.update({
+        where: { id: payload.doctorId },
+        data: { averageRating: _avg.rating ?? payload.rating },
+      });
+
+      return review;
     });
-  });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new AppError(
+        httpStatus.CONFLICT,
+        "You have already reviewed this doctor",
+      );
+    }
+    throw error;
+  }
 };
 
 type IStarCount = {

@@ -44,7 +44,7 @@ router.patch(
     UserRole.SUPER_ADMIN,
     UserRole.DOCTOR,
   ),
-  validateRequest(appointmentValidations.idValidation),
+  validateRequest(appointmentValidations.updateAppointmentValidationSchema),
   appointmentControllers.updateAppointmentStatusController,
 );
 

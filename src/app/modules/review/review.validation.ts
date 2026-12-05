@@ -2,11 +2,11 @@ import { z } from "zod";
 
 const createReviewValidation = z.object({
   body: z.object({
-    appointmentId: z
+    doctorId: z
       .string({
-        error: "Appointment ID is required",
+        error: "Doctor ID is required",
       })
-      .uuid("Appointment ID must be a valid UUID"),
+      .uuid("Doctor ID must be a valid UUID"),
     rating: z
       .number({
         error: "Rating is required",
