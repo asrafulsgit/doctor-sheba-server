@@ -4,6 +4,7 @@ import { JwtPayload } from "jsonwebtoken";
 import catchAsync from "../../shared/catchAsync";
 import sendResponse from "../../shared/sendResponse";
 import { paymentServices } from "./payment.services";
+import { PaymentReviewStatus } from "@prisma/client";
 
 const getPatientPaymentsController = catchAsync(
   async (req: Request, res: Response) => {
@@ -63,29 +64,28 @@ const getRefundsController = catchAsync(async (req, res) => {
     success: true,
     message: "Refunds retrieved successfully",
     data: result.data,
-    meta : result.meta
+    meta: result.meta,
   });
 });
 
 const getPaymentInvoiceController = catchAsync(async (req, res) => {
   const user = req.user as JwtPayload;
   const paymentId = req.params.paymentId as string;
-   const pdfBuffer =
-      await paymentServices.getPaymentInvoiceService(
-        user,
-        paymentId,
-      );
+  const pdfBuffer = await paymentServices.getPaymentInvoiceService(
+    user,
+    paymentId,
+  );
 
-    res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Type", "application/pdf");
 
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="invoice-${paymentId}.pdf"`,
-    );
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="invoice-${paymentId}.pdf"`,
+  );
 
-    res.setHeader("Content-Length", pdfBuffer.length);
+  res.setHeader("Content-Length", pdfBuffer.length);
 
-    return res.status(httpStatus.OK).send(pdfBuffer);
+  return res.status(httpStatus.OK).send(pdfBuffer);
 });
 
 const getAllPaymentReviewsController = catchAsync(
@@ -101,8 +101,27 @@ const getAllPaymentReviewsController = catchAsync(
     });
   },
 );
+const updatePaymentReviewControler = catchAsync(
+  async (req: Request, res: Response) => {
+    const reviewId = req.params.reviewId as string;
+    const adminId = req.user.id as string;
+    const result = await paymentServices.updatePaymentReviewService(
+      reviewId,
+      adminId,
+      req.body,
+    );
 
-
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message:
+        result.status === PaymentReviewStatus.REFUND_APPROVED
+          ? "Payment review approved. Refund processing has been initiated."
+          : "Payment review rejected successfully.",
+      data: null,
+    });
+  },
+);
 
 export const paymentControllers = {
   getPatientPaymentsController,
@@ -110,5 +129,6 @@ export const paymentControllers = {
   getAllPaymentsController,
   getRefundsController,
   getPaymentInvoiceController,
-  getAllPaymentReviewsController
+  getAllPaymentReviewsController,
+  updatePaymentReviewControler
 };

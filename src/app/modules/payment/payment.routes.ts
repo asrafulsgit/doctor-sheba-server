@@ -25,8 +25,15 @@ router.get(
 router.get(
   "/reviews",
   authentication(UserRole.ADMIN, UserRole.SUPER_ADMIN),
-  validateRequest(paymentValidators.getPaymentsValidation),
+  validateRequest(paymentValidators.getPaymentReviewsValidation),
   paymentControllers.getAllPaymentReviewsController,
+);
+
+router.patch(
+  "/review/:reviewId",
+  authentication(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validateRequest(paymentValidators.updatePaymentReviewSchema),
+  paymentControllers.updatePaymentReviewControler,
 );
 
 // doctor
@@ -39,25 +46,16 @@ router.get(
 
 router.get(
   "/refunds",
-  authentication(
-    UserRole.PATIENT,
-    UserRole.ADMIN,
-    UserRole.SUPER_ADMIN,
-  ),
+  authentication(UserRole.PATIENT, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   validateRequest(paymentValidators.getRefundsValidation),
   paymentControllers.getRefundsController,
 );
 
 router.get(
   "/:paymentId/invoice",
-  authentication(
-    UserRole.PATIENT,
-    UserRole.ADMIN,
-    UserRole.SUPER_ADMIN,
-  ),
+  authentication(UserRole.PATIENT, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   validateRequest(paymentValidators.invoiceValidation),
   paymentControllers.getPaymentInvoiceController,
 );
-
 
 export const paymentRouter = router;

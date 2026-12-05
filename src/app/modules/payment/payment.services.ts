@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import {
   AppointmentStatus,
+  PaymentReviewStatus,
   PaymentStatus,
   Prisma,
   RefundStatus,
@@ -13,7 +14,12 @@ import AppError from "../../errorHelpers/appError";
 import { prisma } from "../../shared/prisma";
 import QueryBuilder from "../../utils/queryBuilder";
 import httpStatus from "http-status";
-import { GetPaymentsQuery, GetRefundsQuery } from "./payment.validation";
+import {
+  GetPaymentReviewsQuery,
+  GetPaymentsQuery,
+  GetRefundsQuery,
+  UpdatePaymentReviewInput,
+} from "./payment.validation";
 import Stripe from "stripe";
 import { meetingQueue, refundQueue } from "../../utils/queues";
 import { generateInvoicePDF } from "./invoice/invoice.template";
@@ -586,8 +592,8 @@ const getRefundsService = async (user: JwtPayload, query: GetRefundsQuery) => {
   };
 };
 
-const getAllPaymentReviewsService = async (query: GetPaymentsQuery) => {
-  const { page, limit } = query;
+const getAllPaymentReviewsService = async (query: GetPaymentReviewsQuery) => {
+  const { startDate, endDate, page, limit } = query;
 
   const queryBuilder = new QueryBuilder(query);
 
@@ -643,6 +649,21 @@ const getAllPaymentReviewsService = async (query: GetPaymentsQuery) => {
     };
   }
 
+  if (startDate || endDate) {
+    conditions.createdAt = {
+      ...(startDate && {
+        gte: new Date(startDate),
+      }),
+      ...(endDate && {
+        lte: (() => {
+          const end = new Date(endDate);
+          end.setHours(23, 59, 59, 999);
+          return end;
+        })(),
+      }),
+    };
+  }
+
   const [reviews, total] = await prisma.$transaction([
     prisma.paymentReview.findMany({
       where: conditions,
@@ -651,13 +672,27 @@ const getAllPaymentReviewsService = async (query: GetPaymentsQuery) => {
           select: {
             appointment: {
               select: {
-                doctor: true,
-                patient: true,
+                doctor: {
+                  select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                  },
+                },
+                patient: {
+                  select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                  },
+                },
                 schedule: true,
               },
             },
+            transactionId: true,
+            amount: true,
           },
-        }
+        },
       },
       ...options,
     }),
@@ -675,6 +710,127 @@ const getAllPaymentReviewsService = async (query: GetPaymentsQuery) => {
       totalPages: Math.ceil(total / (Number(limit) || 10)),
     },
     data: reviews,
+  };
+};
+
+const updatePaymentReviewService = async (
+  reviewId: string,
+  adminId: string,
+  payload: UpdatePaymentReviewInput,
+) => {
+  const { decision, adminNote } = payload;
+
+  const review = await prisma.paymentReview.findUnique({
+    where: {
+      id: reviewId,
+    },
+    include: {
+      payment: true,
+    },
+  });
+
+  if (!review) {
+    throw new AppError(httpStatus.NOT_FOUND, "Payment review not found");
+  }
+
+  if (review.status !== PaymentReviewStatus.PENDING) {
+    throw new AppError(
+      httpStatus.CONFLICT,
+      "This payment review has already been processed",
+    );
+  }
+
+  if (review.payment.status !== PaymentStatus.PAID) {
+    throw new AppError(
+      httpStatus.CONFLICT,
+      "Payment is not eligible for review",
+    );
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedReview = await tx.paymentReview.updateMany({
+      where: {
+        id: reviewId,
+        status: PaymentReviewStatus.PENDING,
+      },
+      data: {
+        status: decision,
+        adminNote,
+        reviewedBy: adminId,
+        reviewedAt: new Date(),
+      },
+    });
+
+    if (updatedReview.count === 0) {
+      throw new AppError(
+        httpStatus.CONFLICT,
+        "This payment review has already been processed",
+      );
+    }
+
+    if (decision === PaymentReviewStatus.REFUND_APPROVED) {
+      const updatedPayment = await tx.payment.updateMany({
+        where: {
+          id: review.paymentId,
+          status: PaymentStatus.PAID,
+        },
+        data: {
+          status: PaymentStatus.REFUND_PENDING,
+        },
+      });
+
+      if (updatedPayment.count === 0) {
+        throw new AppError(
+          httpStatus.CONFLICT,
+          "Payment is not eligible for refund",
+        );
+      }
+
+      const refund = await tx.refund.create({
+        data: {
+          paymentId: review.paymentId,
+          amount: review.payment.amount,
+          status: RefundStatus.PENDING,
+          reason: "Both absent - admin approved refund",
+        },
+      });
+
+      return {
+        reviewStatus: decision,
+        paymentStatus: PaymentStatus.REFUND_PENDING,
+        refundId: refund.id,
+      };
+    }
+
+    return {
+      reviewStatus: decision,
+      paymentStatus: PaymentStatus.PAID,
+      refundId: null,
+    };
+  });
+
+  if (decision === PaymentReviewStatus.REFUND_APPROVED && result.refundId) {
+    await refundQueue.add(
+      "process-refund",
+      { refundId: result.refundId },
+      {
+        jobId: `refund-${result.refundId}`,
+        attempts: 5,
+        backoff: {
+          type: "exponential",
+          delay: 5000,
+        },
+      },
+    );
+  }
+
+  return {
+    id: reviewId,
+    status: result.reviewStatus,
+    paymentStatus: result.paymentStatus,
+    refundId: result.refundId,
+    reviewedBy: adminId,
+    reviewedAt: new Date(),
   };
 };
 
@@ -1263,4 +1419,5 @@ export const paymentServices = {
   getRefundsService,
   getAllPaymentReviewsService,
   getPaymentInvoiceService,
+  updatePaymentReviewService,
 };
