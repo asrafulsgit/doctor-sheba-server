@@ -22,7 +22,11 @@ const updateHealthTipController = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.user;
     const { slug } = req.params;
-    const result = await healthTipServices.updateHealthTipService(id,slug, req.body);
+    const result = await healthTipServices.updateHealthTipService(
+      id,
+      slug,
+      req.body,
+    );
 
     sendResponse(res, {
       statusCode: httpStatus.CREATED,
@@ -48,13 +52,17 @@ const getHealthTipsController = catchAsync(
 
 const getMyHealthTipsController = catchAsync(
   async (req: Request, res: Response) => {
-    const { id } = req.user;
-    const result = await healthTipServices.getMyHealthTipsService(id);
+    const userId = req.user.id as string;
+    const result = await healthTipServices.getMyHealthTipsService(
+      userId,
+      req.query,
+    );
     sendResponse(res, {
       statusCode: httpStatus.OK,
       success: true,
       message: "My health tips fetched successfully",
-      data: result,
+      data: result.data,
+      meta: result.meta,
     });
   },
 );

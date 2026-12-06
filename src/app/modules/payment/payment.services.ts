@@ -107,7 +107,7 @@ const getDoctorEarningsService = async (
   user: JwtPayload,
   query: GetPaymentsQuery,
 ) => {
-  const { startDate, endDate, page, limit = 30 } = query;
+  const { startDate, endDate, page, limit = 10 } = query;
   const now = new Date();
   const last7Days = new Date(now);
   last7Days.setDate(now.getDate() - 7);
@@ -226,7 +226,7 @@ const getDoctorEarningsService = async (
     }),
   ]);
 
-  // 3. Build last 6 months chart
+  // Build last 6 months chart
   const chartMap = new Map<string, number>();
 
   for (let i = 5; i >= 0; i--) {
@@ -516,7 +516,7 @@ const getRefundsService = async (user: JwtPayload, query: GetRefundsQuery) => {
   }
 
   const { where: queryWhere, options } = new QueryBuilder(query)
-    .search(["payment.transactionId"])
+    .search(["paymentId","stripeRefundId"])
     .filter()
     .sort()
     .pagination()

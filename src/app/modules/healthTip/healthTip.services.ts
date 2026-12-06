@@ -126,33 +126,64 @@ const getHealthTipsService = async (query: GetHealthTipsQuery) => {
   };
 };
 
-const getMyHealthTipsService = async (authorId: string) => {
-  const where = { authorId };
+const getMyHealthTipsService = async (
+  authorId: string,
+  query: GetHealthTipsQuery,
+) => {
+  const { limit, page } = query;
+  const { where, options } = new QueryBuilder(query)
+    .search(["title", "excerpt", "content"])
+    .filter()
+    .sort()
+    .pagination()
+    .build();
+
+  const myTipsConditions = {
+    ...where,
+    authorId,
+  };
+
   const [aggregate, publishedTips, data] = await Promise.all([
     prisma.healthTip.aggregate({
-      where,
+      where: {
+        authorId,
+      },
       _count: { id: true },
       _sum: { views: true },
     }),
     prisma.healthTip.count({
       where: {
-        ...where,
+        authorId,
         isPublished: true,
       },
     }),
     prisma.healthTip.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
+      where: myTipsConditions,
+      ...options,
     }),
   ]);
 
+  const total = await prisma.healthTip.count({
+    where: myTipsConditions,
+  });
+
+  const limitNumber = Number(limit) || 10;
+
   return {
-    stats: {
-      tipsCount: aggregate._count.id,
-      publishedTips,
-      totalViews: aggregate._sum.views ?? 0,
+    data: {
+      stats: {
+        tipsCount: aggregate._count.id,
+        publishedTips,
+        totalViews: aggregate._sum.views ?? 0,
+      },
+      tips: data,
     },
-    tips: data,
+    meta: {
+      total,
+      page: Number(page) || 1,
+      limit: limitNumber,
+      totalPages: Math.ceil(total / limitNumber),
+    },
   };
 };
 
