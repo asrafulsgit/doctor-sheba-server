@@ -15,10 +15,11 @@ model Appointment {
     paymentStatus    PaymentStatus     @default(UNPAID)
     attendanceStatus AttendanceStatus  @default(NOT_STARTED)
 
-    doctorJoinedAt  DateTime?
-    patientJoinedAt DateTime?
-    createdAt       DateTime  @default(now())
-    updatedAt       DateTime  @updatedAt
+    doctorJoinedAt      DateTime?
+    patientJoinedAt     DateTime?
+    requiresAdminReview Boolean   @default(false)
+    createdAt           DateTime  @default(now())
+    updatedAt           DateTime  @updatedAt
 
     payments      Payment[]
     prescriptions Prescription[]

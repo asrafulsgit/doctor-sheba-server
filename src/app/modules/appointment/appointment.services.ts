@@ -409,42 +409,79 @@ const joinAppointmentService = async (
     );
   }
 
-  const result = await prisma.appointment.updateMany({
-    where: {
-      id: appointmentId,
-      status: AppointmentStatus.SCHEDULED,
-      paymentStatus: PaymentStatus.PAID,
-      ...(isDoctor ? { doctorJoinedAt: null } : { patientJoinedAt: null }),
-    },
-    data: isDoctor ? { doctorJoinedAt: now } : { patientJoinedAt: now },
-  });
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.appointment.updateMany({
+      where: {
+        id: appointmentId,
+        status: AppointmentStatus.SCHEDULED,
+        paymentStatus: PaymentStatus.PAID,
+        ...(isDoctor ? { doctorJoinedAt: null } : { patientJoinedAt: null }),
+      },
+      data: isDoctor ? { doctorJoinedAt: now } : { patientJoinedAt: now },
+    });
 
-  if (result.count === 0) {
-    const latestAppointment = await prisma.appointment.findUnique({
+    // Get the latest appointment state
+    const latestAppointment = await tx.appointment.findUnique({
       where: { id: appointmentId },
       select: {
         status: true,
         paymentStatus: true,
         doctorJoinedAt: true,
         patientJoinedAt: true,
+        attendanceStatus: true,
       },
     });
 
+    if (!latestAppointment) {
+      throw new AppError(httpStatus.NOT_FOUND, "Appointment not found");
+    }
+
     const alreadyJoined = isDoctor
-      ? latestAppointment?.doctorJoinedAt
-      : latestAppointment?.patientJoinedAt;
+      ? latestAppointment.doctorJoinedAt
+      : latestAppointment.patientJoinedAt;
+
+    if (updated.count === 0 && !alreadyJoined) {
+      throw new AppError(
+        httpStatus.CONFLICT,
+        "Unable to join this appointment. Please try again.",
+      );
+    }
 
     if (
-      !alreadyJoined ||
-      latestAppointment?.status !== AppointmentStatus.SCHEDULED ||
-      latestAppointment?.paymentStatus !== PaymentStatus.PAID
+      latestAppointment.paymentStatus !== PaymentStatus.PAID ||
+      (latestAppointment.status !== AppointmentStatus.SCHEDULED &&
+        latestAppointment.status !== AppointmentStatus.INPROGRESS)
     ) {
       throw new AppError(
         httpStatus.CONFLICT,
         "Unable to join this appointment. Please try again.",
       );
     }
-  }
+
+    const bothJoined =
+      !!latestAppointment.doctorJoinedAt && !!latestAppointment.patientJoinedAt;
+
+    if (bothJoined) {
+      await tx.appointment.updateMany({
+        where: {
+          id: appointmentId,
+          status: AppointmentStatus.SCHEDULED,
+          paymentStatus: PaymentStatus.PAID,
+          attendanceStatus: AttendanceStatus.NOT_STARTED,
+          doctorJoinedAt: { not: null },
+          patientJoinedAt: { not: null },
+        },
+        data: {
+          status: AppointmentStatus.INPROGRESS,
+          attendanceStatus: AttendanceStatus.BOTH_PRESENT,
+        },
+      });
+    }
+
+    return {
+      bothJoined,
+    };
+  });
 
   return {
     meetingLink: appointment.videoCallingLink,
@@ -493,10 +530,7 @@ const updateAppointmentStatusService = async (
 
   if (isDoctor) {
     const allowedTransitions: Record<AppointmentStatus, AppointmentStatus[]> = {
-      [AppointmentStatus.SCHEDULED]: [
-        AppointmentStatus.CANCELED,
-        AppointmentStatus.INPROGRESS,
-      ],
+      [AppointmentStatus.SCHEDULED]: [AppointmentStatus.CANCELED],
       [AppointmentStatus.INPROGRESS]: [AppointmentStatus.COMPLETED],
       [AppointmentStatus.COMPLETED]: [],
       [AppointmentStatus.CANCELED]: [],
@@ -509,6 +543,30 @@ const updateAppointmentStatusService = async (
         `Cannot change appointment status from ${currentStatus} to ${status}`,
       );
     }
+  }
+
+  if (
+    isDoctor &&
+    status === AppointmentStatus.COMPLETED &&
+    appointmentData.attendanceStatus !== AttendanceStatus.BOTH_PRESENT &&
+    appointmentData.status !== AppointmentStatus.INPROGRESS
+  ) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Cannot complete an appointment without both participants attending",
+    );
+  }
+
+  if (
+    user.role === UserRole.ADMIN &&
+    status === AppointmentStatus.COMPLETED &&
+    (appointmentData.status !== AppointmentStatus.INPROGRESS ||
+      !appointmentData.requiresAdminReview)
+  ) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "Only appointments requiring admin review can be completed by admin",
+    );
   }
 
   const isCancelling = status === AppointmentStatus.CANCELED;
@@ -648,7 +706,6 @@ const cancelUnpaidAppointmentsService = async () => {
   });
 };
 
-
 const checkExpiredAppointmentsAttendanceService = async () => {
   const now = new Date();
 
@@ -698,7 +755,7 @@ const checkExpiredAppointmentsAttendanceService = async () => {
 
     let refundId: string | null = null;
     let paymentReviewCreated = false;
- 
+
     const finalized = await prisma.$transaction(async (tx) => {
       const updated = await tx.appointment.updateMany({
         where: {
@@ -716,6 +773,10 @@ const checkExpiredAppointmentsAttendanceService = async () => {
       });
 
       if (updated.count === 0) return false;
+
+      if (attendanceStatus === AttendanceStatus.BOTH_PRESENT) {
+        return true;
+      }
 
       if (
         attendanceStatus === AttendanceStatus.DOCTOR_ABSENT ||
@@ -797,14 +858,6 @@ const checkExpiredAppointmentsAttendanceService = async () => {
     }
   }
 
-  console.log({
-    message: "Appointment attendance check completed",
-    totalFound: appointments.length,
-    totalProcessed: processed,
-    totalRefundsQueued: refunded,
-    totalPaymentReviewsCreated: reviewCreated,
-  });
-
   return {
     totalFound: appointments.length,
     totalProcessed: processed,
@@ -813,6 +866,30 @@ const checkExpiredAppointmentsAttendanceService = async () => {
   };
 };
 
+const checkStaleInProgressAppointmentsService = async () => {
+  const now = new Date();
+
+  // 30 minutes after scheduled end time
+  const threshold = new Date(now.getTime() - 30 * 60 * 1000);
+
+  await prisma.appointment.updateMany({
+    where: {
+      status: AppointmentStatus.INPROGRESS,
+      attendanceStatus: AttendanceStatus.BOTH_PRESENT,
+      requiresAdminReview: false,
+      schedule: {
+        is: {
+          endDateTime: {
+            lte: threshold,
+          },
+        },
+      },
+    },
+    data: {
+      requiresAdminReview: true,
+    },
+  });
+};
 
 const recoverMissingMeetingJobsService = async () => {
   const appointments = await prisma.appointment.findMany({
@@ -856,4 +933,5 @@ export const appointmentServices = {
   cancelUnpaidAppointmentsService,
   checkExpiredAppointmentsAttendanceService,
   recoverMissingMeetingJobsService,
+  checkStaleInProgressAppointmentsService,
 };
