@@ -2,8 +2,9 @@ import { Server } from "http";
 import app from "./app";
 import { envVars } from "./app/config";
 import { redisConnection, redisDisconnect } from "./app/config/redis";
+import { closeQueues } from "./app/utils/queues";
 
-const SHUTDOWN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_TIMEOUT_MS = 25_000;
 
 let server: Server | undefined;
 let isShuttingDown = false;
@@ -30,6 +31,7 @@ async function shutdown(reason: string, exitCode = 0): Promise<void> {
     }
 
     // close resources
+    await closeQueues();
     await redisDisconnect();
 
     console.log("Shutdown complete.");
