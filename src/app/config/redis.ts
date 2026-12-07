@@ -24,3 +24,14 @@ export const redisConnection = async()=>{
         await redisClient.connect();
     }
 }
+
+export const redisDisconnect = async (): Promise<void> => {
+    if (!redisClient.isOpen) return;
+
+    try {
+        await redisClient.quit();
+        console.log('Redis disconnected');
+    } catch (error) {
+        console.error('Redis graceful quit failed, forcing disconnect:', error);
+    }
+};

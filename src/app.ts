@@ -8,8 +8,6 @@ import { envVars } from "./app/config";
 import "./app/utils/cronJob";
 import "./app/workers/googleMeet.workers";
 import "./app/workers/refund.workers";
-// import "./app/modules/payment/invoice/test";
-// import "./app/modules/prescription/test";
 import { stripeWebhook } from "./app/modules/payment/payment.services";
 import rateLimitConfig from "./app/config/rateLimit";
 import { createRateLimitMiddleware } from "./app/middlewares/rateLimiter";
@@ -27,7 +25,7 @@ app.post(
 app.set("trust proxy", 1);
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: envVars.FRONTEND_URL,
     credentials: true,
   }),
 );
@@ -37,7 +35,7 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use(createRateLimitMiddleware(rateLimitConfig.global))
+app.use(createRateLimitMiddleware(rateLimitConfig.global));
 app.use(googleRouter);
 app.use("/api/v1", router);
 
@@ -52,6 +50,5 @@ app.get("/", (req: Request, res: Response) => {
 app.use(globalErrorHandler);
 
 app.use(notFound);
-
 
 export default app;
