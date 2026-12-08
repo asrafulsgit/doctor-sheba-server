@@ -6,35 +6,37 @@ export interface AuthTokens {
   refreshToken?: string;
 }
 
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: envVars.NODE_ENV === "production",
+  sameSite:
+    envVars.NODE_ENV === "production" ? ("none" as const) : ("lax" as const),
+  path: "/",
+
+  ...(envVars.NODE_ENV === "production" ? { domain: ".doctorsheba.org" } : {}),
+});
+
 export const setCookies = (res: Response, tokens: AuthTokens) => {
+  const cookieOptions = getCookieOptions();
+
   if (tokens.accessToken) {
     res.cookie("accessToken", tokens.accessToken, {
-      httpOnly: true,
-      secure: envVars.NODE_ENV === "production",
-      sameSite: envVars.NODE_ENV === "production" ? "none" : "lax",
+      ...cookieOptions,
       maxAge: 1000 * 60 * 60,
     });
   }
+
   if (tokens.refreshToken) {
     res.cookie("refreshToken", tokens.refreshToken, {
-      httpOnly: true,
-      secure: envVars.NODE_ENV === "production",
-      sameSite: envVars.NODE_ENV === "production" ? "none" : "lax",
+      ...cookieOptions,
       maxAge: 1000 * 60 * 60 * 24 * 7,
     });
   }
 };
 
 export const clearCookies = (res: Response) => {
-  res.clearCookie("accessToken", {
-    httpOnly: true,
-    secure: envVars.NODE_ENV === "production",
-    sameSite: envVars.NODE_ENV === "production" ? "none" : "lax",
-  });
+  const cookieOptions = getCookieOptions();
 
-  res.clearCookie("refreshToken", {
-    httpOnly: true,
-    secure: envVars.NODE_ENV === "production",
-    sameSite: envVars.NODE_ENV === "production" ? "none" : "lax",
-  });
+  res.clearCookie("accessToken", cookieOptions);
+  res.clearCookie("refreshToken", cookieOptions);
 };

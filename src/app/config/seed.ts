@@ -14,22 +14,25 @@ export const createAdmin = async () => {
     Number(envVars.BCRYPT_SALT),
   );
 
-  const newAdmin = await prisma.$transaction(async (tnx) => {
-    await tnx.user.create({
-      data: {
-        email: payload.email,
-        password,
-        role: payload.role,
-        isVerified: true,
-      },
-    });
-    return await tnx.admin.create({
-      data: {
-        email: payload.email,
-        name: payload.name,
-      },
-    });
-  });
+  const newAdmin = await prisma.$transaction(
+    async (tnx) => {
+      await tnx.user.create({
+        data: {
+          email: payload.email,
+          password,
+          role: payload.role,
+          isVerified: true,
+        },
+      });
+      return await tnx.admin.create({
+        data: {
+          email: payload.email,
+          name: payload.name,
+        },
+      });
+    },
+    { maxWait: 10000, timeout: 20000 },
+  );
 
   return newAdmin;
 };
