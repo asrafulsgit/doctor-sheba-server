@@ -5,6 +5,13 @@ import { meetingWorker } from "../workers/googleMeet.workers";
 
 export const meetingQueue = new Queue("appointment-meetings", {
   connection: bullmqConnectionOptions,
+  defaultJobOptions: {
+    attempts: 5,
+    backoff: {
+      type: "exponential",
+      delay: 5000,
+    },
+  },
 });
 export interface RefundJobData {
   refundId: string;

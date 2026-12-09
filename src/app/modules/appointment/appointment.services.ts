@@ -905,21 +905,52 @@ const recoverMissingMeetingJobsService = async () => {
       id: true,
     },
   });
-
   for (const appointment of appointments) {
-    await meetingQueue.add(
+    const jobId = `google-meet-${appointment.id}`;
+
+    const existingJob = await meetingQueue.getJob(jobId);
+
+    if (existingJob) {
+      const state = await existingJob.getState();
+
+      console.log("Existing meeting job:", {
+        jobId,
+        state,
+      });
+
+      // Don't interfere with jobs already being processed.
+      if (
+        state === "active" ||
+        state === "waiting" ||
+        state === "delayed" ||
+        state === "waiting-children"
+      ) {
+        continue;
+      }
+
+      // Remove failed, completed, or other stale jobs.
+      await existingJob.remove();
+    }
+
+    const job = await meetingQueue.add(
       "create-google-meet",
       { appointmentId: appointment.id },
       {
-        jobId: `google-meet-${appointment.id}`,
+        jobId,
         attempts: 5,
         backoff: {
           type: "exponential",
           delay: 5000,
         },
         removeOnComplete: true,
+        removeOnFail: false,
       },
     );
+
+    console.log("Meeting recovery job added:", {
+      jobId: job.id,
+      appointmentId: appointment.id,
+    });
   }
 };
 

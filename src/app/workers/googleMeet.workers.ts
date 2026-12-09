@@ -85,13 +85,27 @@ meetingWorker.on("completed", (job) => {
   });
 });
 
-meetingWorker.on("failed", (job, error) => {
+
+meetingWorker.on("failed", async (job, error) => {
   console.error("Meeting queue job failed", {
     jobId: job?.id,
     appointmentId: job?.data.appointmentId,
-    error,
+    attemptsMade: job?.attemptsMade,
+    error: error.message,
   });
+
+  if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+    await prisma.appointment.update({
+      where: {
+        id: job.data.appointmentId,
+      },
+      data: {
+        videoCallingStatus: "FAILED",
+      },
+    });
+  }
 });
+
 
 meetingWorker.on("error", (error) => {
   console.error("Meeting queue worker error", error);

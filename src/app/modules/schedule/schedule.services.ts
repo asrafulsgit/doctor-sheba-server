@@ -1,56 +1,28 @@
 import { addDays, addMinutes, addHours, format, parseISO } from "date-fns";
 import { prisma } from "../../shared/prisma";
 import QueryBuilder from "../../utils/queryBuilder";
-import { buildDhakaDateTimeAsUtc } from "../../utils/timezoneFomate";
+import {
+  buildDhakaDateTimeAsUtc,
+  parseTimeTo24Hour,
+} from "../../utils/timezoneFomate";
 
 const createScheduleService = async (payload: Record<string, string>) => {
   const { startDate, endDate, startTime, endTime } = payload;
-
+   
   const currentDate = parseISO(startDate);
   const lastDate = parseISO(endDate);
-
+  const end = parseTimeTo24Hour(endTime);
   const intervalTime = 30;
   const schedules = [];
   const now = new Date();
 
-  const parseTimeTo24Hour = (time: string) => {
-    const cleaned = time.trim().toLowerCase();
-
-    const match = cleaned.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
-
-    if (!match) {
-      throw new Error(`Invalid time format: ${time}`);
-    }
-
-    let hour = Number(match[1]);
-    const minute = Number(match[2]);
-    const meridiem = match[3]?.toLowerCase();
-
-    if (hour > 23 || minute > 59) {
-      throw new Error(`Invalid time: ${time}`);
-    }
-
-    if (meridiem === "pm" && hour < 12) {
-      hour += 12;
-    }
-
-    if (meridiem === "am" && hour === 12) {
-      hour = 0;
-    }
-
-    return {
-      hour,
-      minute,
-    };
-  };
-
   const start = parseTimeTo24Hour(startTime);
-  const end = parseTimeTo24Hour(endTime);
+  const endHour = end.hour === 0 && end.minute === 0 ? 24 : end.hour;
 
   // Validate working time
   const startMinutes = start.hour * 60 + start.minute;
-  const endMinutes = end.hour * 60 + end.minute;
-
+  const endMinutes = endHour * 60 + end.minute;
+   
   if (startMinutes >= endMinutes) {
     throw new Error("Start time must be before end time");
   }
@@ -77,18 +49,15 @@ const createScheduleService = async (payload: Record<string, string>) => {
 
       const slotEndDateTime = addMinutes(slotStartDateTime, intervalTime);
 
-      // Don't create a partial slot.
       if (slotEndDateTime > dayEndDateTime) {
         break;
       }
 
-      // Don't create slots in the past
       if (slotStartDateTime < now) {
         cursor = addMinutes(cursor, intervalTime);
         continue;
       }
 
-      // Check whether this exact schedule already exists
       const isExistSchedule = await prisma.schedule.findFirst({
         where: {
           startDateTime: slotStartDateTime,
