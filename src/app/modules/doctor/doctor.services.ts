@@ -3,14 +3,8 @@ import AppError from "../../errorHelpers/appError";
 import { prisma } from "../../shared/prisma";
 import QueryBuilder from "../../utils/queryBuilder";
 import httpStatus from "http-status";
-import { IUpdateDoctor } from "./doctor.interfaces";
 import { JwtPayload } from "jsonwebtoken";
-import {
-  AppointmentStatus,
-  Prisma,
-  UserRole,
-  UserStatus,
-} from "@prisma/client";
+import { AppointmentStatus, Prisma, UserStatus } from "@prisma/client";
 import { UpdateDoctorInput } from "./doctor.validation";
 import { deleteCloudinaryImage } from "../../config/cloudinary";
 

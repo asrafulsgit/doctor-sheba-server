@@ -1,4 +1,3 @@
-// prescription-pdf-generator.ts
 import PDFDocument from "pdfkit";
 import path from "path";
 import { format } from "date-fns/format";
@@ -68,8 +67,6 @@ const defaultColors = {
   white: "#FFFFFF",
 };
 
-// Same fonts as the invoice: Manrope = display, Inter = body.
-// Hind Siliguri is only a fallback for the ৳ sign and Bengali letters.
 const FONT_FILES = {
   Sans: "Inter-Regular.ttf",
   "Sans-Bold": "Inter-SemiBold.ttf",
@@ -79,15 +76,13 @@ const FONT_FILES = {
 };
 
 type Face = "sans" | "sansBold" | "display";
-
-// [main font, fallback font] for each face
 const FACES: Record<Face, [string, string]> = {
   sans: ["Sans", "Fallback"],
   sansBold: ["Sans-Bold", "Fallback-Bold"],
   display: ["Display", "Fallback-Bold"],
 };
 
-const BENGALI = /[\u0980-\u09FF\u200C\u200D]/; // Bengali block, includes ৳ (U+09F3)
+const BENGALI = /[\u0980-\u09FF\u200C\u200D]/;
 
 const loadImage = async (
   src?: string | Buffer,
@@ -155,10 +150,10 @@ export async function generatePrescriptionPDF({
 
       const colors = { ...defaultColors, ...colorOverrides };
 
-      // ============ PAGE SETTINGS ============
+      // PAGE SETTINGS
       const marginX = 51;
       const pageWidth = doc.page.width;
-      const pageRight = pageWidth - marginX; // 544.28
+      const pageRight = pageWidth - marginX;
       const contentWidth = pageRight - marginX;
       const marginTop = 51;
       const pageBottomLimit = doc.page.height - 52; // leaves room for the page strip
@@ -175,7 +170,7 @@ export async function generatePrescriptionPDF({
         return false;
       };
 
-      // ============ SMALL HELPERS ============
+      // SMALL HELPERS
       // Split text into runs: Bengali characters (and ৳) use the fallback font,
       // everything else uses the main font.
       const splitRuns = (str: string) => {
@@ -305,7 +300,7 @@ export async function generatePrescriptionPDF({
           .lineWidth(w)
           .stroke();
 
-      // ============ HEADER SECTION ============
+      // HEADER SECTION
       const logoX = marginX;
       const logoY = 63;
 
@@ -370,10 +365,10 @@ export async function generatePrescriptionPDF({
         align: "right",
       });
 
-      // ============ DIVIDER ============
+      // DIVIDER
       line(marginX, pageRight, 107.6, colors.primary, 1.4);
 
-      // ============ BADGE + DATES ============
+      // BADGE + DATES
       const badge = "E-PRESCRIPTION";
       const badgeHeight = 22.7;
       const badgeWidth = Math.max(62.4, widthOf(badge, 9, "sansBold") + 28);
@@ -391,7 +386,6 @@ export async function generatePrescriptionPDF({
         align: "center",
       });
 
-      // "Label: <bold value>" right aligned
       const rightLabel = (label: string, value: string, top: number) => {
         const vW = widthOf(value, 9, "sansBold");
         const lW = widthOf(`${label} `, 9);
@@ -410,7 +404,7 @@ export async function generatePrescriptionPDF({
           badgeY + 13.6,
         );
 
-      // ============ PATIENT / PRESCRIBED BY ============
+      // PATIENT / PRESCRIBED BY
       y = 168.6;
 
       type InfoLine = { text: string; muted?: boolean };
@@ -505,7 +499,7 @@ export async function generatePrescriptionPDF({
 
       y += panelHeight;
 
-      // ============ SECTION HELPERS ============
+      // SECTION HELPERS
       const heading = (title: string, gapAfter: number, x = 57) => {
         txt(title, x, y, { size: 10, face: "display", color: colors.navy });
         y += gapAfter;
@@ -578,7 +572,7 @@ export async function generatePrescriptionPDF({
         return h;
       };
 
-      // ============ PRESCRIPTION DETAILS ============
+      // PRESCRIPTION DETAILS
       y += sectionGap;
       ensureSpace(16.4 + 49);
       heading("PRESCRIPTION DETAILS", 16.4);
@@ -600,7 +594,7 @@ export async function generatePrescriptionPDF({
         26,
       );
 
-      // ============ DIAGNOSIS ============
+      // DIAGNOSIS
       const diagnosis = prescription.diagnosis?.trim();
 
       if (diagnosis) {
@@ -616,7 +610,7 @@ export async function generatePrescriptionPDF({
         y += diagnosisHeight;
       }
 
-      // ============ PRESCRIBED MEDICATIONS ============
+      // PRESCRIBED MEDICATIONS
       y += sectionGap;
       ensureSpace(16.4 + 23 + 36);
       txt("Rx", 57, y, { size: 10, face: "display", color: colors.primary });
@@ -732,7 +726,7 @@ export async function generatePrescriptionPDF({
 
       closeMedTable();
 
-      // ============ DOCTOR'S INSTRUCTIONS ============
+      // DOCTOR'S INSTRUCTIONS
       const instruction = prescription.instructions?.trim();
 
       const instructionItems = instruction ? [instruction] : [];
@@ -741,7 +735,7 @@ export async function generatePrescriptionPDF({
         ? textPanelHeight(instructionItems, contentWidth)
         : 0;
 
-      // ============ FOOTER ============
+      // FOOTER
       const footerLines = settings.footer
         ? wrap(settings.footer, 481.3, 8)
         : [];
@@ -769,7 +763,7 @@ export async function generatePrescriptionPDF({
       y += sectionGap;
       ensureSpace(Math.min(tailHeight, pageBottomLimit - marginTop));
 
-      // ============ INSTRUCTIONS ============
+      // INSTRUCTIONS
       if (instructionItems.length) {
         heading("DOCTOR'S INSTRUCTIONS", 16.4);
 
@@ -778,7 +772,7 @@ export async function generatePrescriptionPDF({
         y += instructionsHeight;
       }
 
-      // ============ FOOTER ============
+      // FOOTER 
       if (hasFooter) {
         y += 14;
         ensureSpace(footerHeight);
@@ -819,7 +813,7 @@ export async function generatePrescriptionPDF({
         }
       }
 
-      // ============ PAGE STRIP (every page) ============
+      // PAGE STRIP (every page)
       const range = doc.bufferedPageRange();
       for (let i = 0; i < range.count; i++) {
         doc.switchToPage(range.start + i);
@@ -842,7 +836,7 @@ export async function generatePrescriptionPDF({
         });
       }
 
-      // ============ FINALIZE ============
+      // FINALIZE
       doc.end();
     } catch (error) {
       reject(error);

@@ -1,4 +1,3 @@
-import { deleteCloudinaryImage } from "../../config/cloudinary";
 import httpStatus from "http-status";
 import AppError from "../../errorHelpers/appError";
 import { prisma } from "../../shared/prisma";
@@ -24,7 +23,7 @@ const getSpecialitiesService = async (query: Record<string, any>) => {
     .search(["title"])
     .pagination()
     .build();
-  
+
   const [specialties, total] = await Promise.all([
     prisma.specialities.findMany({
       where,

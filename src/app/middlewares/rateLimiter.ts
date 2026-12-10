@@ -1,8 +1,6 @@
 import { Request, Response, NextFunction, RequestHandler } from "express";
 import { checkSlidingWindow, SlidingWindowResult } from "../utils/rateLimit";
 
-// Types
-
 export interface RateLimitInfo {
   limit: number;
   windowMs: number;

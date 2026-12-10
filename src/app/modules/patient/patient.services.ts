@@ -1,4 +1,4 @@
-import { AppointmentStatus, Patient, Prisma, UserStatus } from "@prisma/client";
+import { AppointmentStatus, Prisma, UserStatus } from "@prisma/client";
 import { prisma } from "../../shared/prisma";
 import QueryBuilder from "../../utils/queryBuilder";
 import { IPatientUpdate } from "./patient.interface";
@@ -40,7 +40,7 @@ const getPatientsService = async (query: Record<string, any>) => {
           },
         },
       },
-      user : true
+      user: true,
     },
   });
 

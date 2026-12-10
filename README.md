@@ -19,11 +19,7 @@ DoctorSheba is the backend API for a healthcare platform that connects patients 
 11. [Validation and Error Handling](#11-validation-and-error-handling)
 12. [Security Measures](#12-security-measures)
 13. [Third-Party Integrations](#13-third-party-integrations)
-14. [Testing](#14-testing)
-15. [Deployment](#15-deployment)
-16. [Common Issues and Troubleshooting](#16-common-issues-and-troubleshooting)
-17. [Possible Future Improvements](#17-possible-future-improvements)
-18. [Author and License](#18-author-and-license)
+15. [Author](#14-author)
 
 ## 1. Project Overview
 
@@ -195,7 +191,7 @@ pnpm exec prisma migrate dev
 | `STRIPE_CANCEL_URL` | Browser destination configured for cancelled Checkout. | `http://localhost:3000/payment/cancel` | Needed for checkout; not checked at startup. |
 | `REDIS_HOST` | Redis hostname. | `127.0.0.1` | Yes |
 | `REDIS_PORT` | Redis port. | `6379` | Yes |
-| `REDIS_USERNAME` | Redis ACL username. | `<REDIS_USERNAME>` | Yes by config; TODO: verify whether your Redis deployment uses ACL authentication. |
+| `REDIS_USERNAME` | Redis ACL username. | `<REDIS_USERNAME>` | Yes by config; |
 | `REDIS_PASS` | Redis password. | `<REDIS_PASSWORD>` | Yes |
 | `FIREBASE_PROJECT_ID` | Firebase project ID used by Firebase Admin. | `<FIREBASE_PROJECT_ID>` | Yes |
 | `FIREBASE_CLIENT_EMAIL` | Firebase service-account client email. | `<SERVICE_ACCOUNT_EMAIL>` | Yes |
@@ -212,7 +208,7 @@ pnpm exec prisma migrate dev
 
 For a local database, run `pnpm exec prisma migrate dev`. For an already-built deployment, use `pnpm exec prisma migrate deploy` before starting the server. `pnpm build` generates the Prisma Client as part of the build.
 
-There is no `seed` package script. `src/app/config/seed.ts` exports `createAdmin`, but the project does not call it from an npm script or startup flow. It contains a hard-coded bootstrap account in source, so do not treat it as a safe, configurable production seeder. **TODO: verify** and replace the bootstrap process before using it in production. The `POST /api/v1/user/create-admin` route itself requires an existing `SUPER_ADMIN` token.
+There is no `seed` package script. `src/app/config/seed.ts` exports `createAdmin`, but the project does not call it from an npm script or startup flow. It contains a hard-coded bootstrap account in source, so do not treat it as a safe, configurable production seeder. The `POST /api/v1/user/create-admin` route itself requires an existing `SUPER_ADMIN` token.
 
 ### Run locally
 
@@ -234,7 +230,7 @@ There are no `test`, `lint`, or `seed` scripts in `package.json`.
 
 ## 6. Database Design
 
-The schema is split across `prisma/schema/*.prisma`. `String` IDs use UUID defaults unless stated otherwise. A field marked `?` is nullable; fields without `?` are required by the database. Prisma supplies `@default(...)`, `@updatedAt`, `@unique`, and relation constraints shown below. The Zod/request-level checks are documented under [Validation and Error Handling](#11-validation-and-error-handling); not every route uses them.
+The schema is split across `prisma/schema/*.prisma`. `String` IDs use UUID defaults unless stated otherwise. A field marked `?` is nullable; fields without `?` are required by the database. Prisma supplies `@default(...)`, `@updatedAt`, `@unique`, and relation constraints shown below.
 
 ### Models and fields
 
@@ -325,7 +321,7 @@ erDiagram
 1. A patient account is created with `POST /api/v1/user/create-patient`. The service hashes the password and transactionally creates a `User` and `Patient`. `User.isVerified` defaults to `false`.
 2. The client requests an email code through `POST /api/v1/auth/verify-email/otp-send`. The API stores a six-digit code in Redis for two minutes and sends it through SMTP.
 3. The client submits the email and code to `POST /api/v1/auth/verify-email/otp-verification`. A matching code sets `User.isVerified=true` and is removed from Redis.
-4. Doctor accounts are created by an authenticated administrator; admin accounts are created by an authenticated super administrator. The creation services do not send verification email automatically. **TODO: verify** the intended account verification process for doctor/admin creation.
+4. Doctor accounts are created by an authenticated administrator; admin accounts are created by an authenticated super administrator. The creation services do not send verification email automatically.
 
 ### Login, tokens, refresh, and logout
 
@@ -365,13 +361,13 @@ sequenceDiagram
 
 - Forgot password sends a reset link to the verified, active account. Its JWT is signed with `JWT_ACCESS_TOKEN_SECRET`, lasts ten minutes, and links to `${FRONTEND_URL}/auth/reset-password`.
 - Reset password takes that token as the `token` query parameter and a new password in the JSON body. The route schema only requires a non-empty string for this reset field; it does not apply the stronger registration password rule.
-- Change-password compares the old password and hashes the new one. Its route has no attached Zod schema. **TODO: verify** password constraints for change/set-password requests.
-- `POST /api/v1/auth/google` expects a Firebase ID token in `body.token`; Firebase Admin verifies it. If the account is new, the service creates a patient and user with `needPasswordChange=true`. It does not explicitly set `isVerified=true`, although that field defaults to false; protected requests for such an account will be rejected by the authentication middleware. **TODO: verify** the intended verified-state and password setup flow for Firebase-created accounts.
-- `POST /api/v1/auth/set-password` appears intended for patients, but its route passes `...Object.values(UserRole.PATIENT)` to the role middleware. Since `UserRole.PATIENT` is a string, this expands to individual characters; **TODO: verify** the guard, which likely rejects the `PATIENT` role.
+- Change-password compares the old password and hashes the new one. Its route has no attached Zod schema.
+- `POST /api/v1/auth/google` expects a Firebase ID token in `body.token`; Firebase Admin verifies it. If the account is new, the service creates a patient and user with `needPasswordChange=true`. It does not explicitly set `isVerified=true`, although that field defaults to false; protected requests for such an account will be rejected by the authentication middleware.
+- `POST /api/v1/auth/set-password` appears intended for patients, but its route passes `...Object.values(UserRole.PATIENT)` to the role middleware. Since `UserRole.PATIENT` is a string, this expands to individual characters;
 
 ### Authorization roles
 
-The roles are `PATIENT`, `DOCTOR`, `ADMIN`, and `SUPER_ADMIN`. Each route's accepted roles are listed in the [API reference](#9-complete-api-reference). Authorization uses the role claim in the access token after confirming that the current database user exists, is verified, and is active. **TODO: verify** whether role changes should invalidate or refresh already-issued access tokens immediately; the middleware does not compare the token role to the current database role.
+The roles are `PATIENT`, `DOCTOR`, `ADMIN`, and `SUPER_ADMIN`. Each route's accepted roles are listed in the [API reference](#9-complete-api-reference). Authorization uses the role claim in the access token after confirming that the current database user exists, is verified, and is active.
 
 ## 8. Feature Guide
 
@@ -413,7 +409,7 @@ The roles are `PATIENT`, `DOCTOR`, `ADMIN`, and `SUPER_ADMIN`. Each route's acce
 
 **Endpoints and data.** `/patient/*`, `/medical-report/*`, `/doctor/patient-records*`, and `/doctor/profile` use `Patient`, `PatientHealthData`, `MedicalReport`, `Appointment`, and related prescription fields. Health data includes gender, date of birth (stored as `String`), blood group, height/weight strings, and optional condition/history fields.
 
-**Rules and errors.** `POST /medical-report` requires `reportName` (2–200 characters) and a multipart file field named `reportFile`; no file returns 400. A patient can only read/delete their own report. Patient profile update and patient listing do not attach Zod validation. **TODO: verify** the exact multipart encoding expected for nested `patientHealthData` and `medicalReport` objects in profile updates. Admin and doctor access rules differ by route: medical-report `GET /:id` allows all four roles, but ownership is checked only for patient actors.
+**Rules and errors.** `POST /medical-report` requires `reportName` (2–200 characters) and a multipart file field named `reportFile`; no file returns 400. A patient can only read/delete their own report. Patient profile update and patient listing do not attach Zod validation. Admin and doctor access rules differ by route: medical-report `GET /:id` allows all four roles, but ownership is checked only for patient actors.
 
 **Implementation note.** A failed upload-backed request attempts to remove uploaded Cloudinary files in the global error handler.
 
@@ -427,7 +423,7 @@ The roles are `PATIENT`, `DOCTOR`, `ADMIN`, and `SUPER_ADMIN`. Each route's acce
 
 **Endpoints and data.** `/schedule` and `/doctor-schedule*` read/write `Schedule` and `DoctorSchedules`. The unique composite key is `(doctorId, scheduleId)`.
 
-**Rules and errors.** Schedule creation validates ISO date-only strings and 24-hour `HH:mm` strings. The service rejects start times that are not before end times. Doctor schedule create/delete bodies have no Zod schema; the service expects `{ "schedules": ["<schedule UUID>"] }`. It rejects past assignment, missing/non-assigned deletions, and deleting only booked or past slots. **TODO: verify** query and body validation requirements for all doctor-schedule endpoints.
+**Rules and errors.** Schedule creation validates ISO date-only strings and 24-hour `HH:mm` strings. The service rejects start times that are not before end times. Doctor schedule create/delete bodies have no Zod schema; the service expects `{ "schedules": ["<schedule UUID>"] }`. It rejects past assignment, missing/non-assigned deletions, and deleting only booked or past slots.
 
 ### 8.5 Appointment booking, video visits, and lifecycle jobs
 
@@ -459,9 +455,9 @@ sequenceDiagram
 
 **Files.** Appointment handling is in `src/app/modules/appointment/appointment.routes.ts`, `src/app/modules/appointment/appointment.validation.ts`, `src/app/modules/appointment/appointment.controllers.ts`, and `src/app/modules/appointment/appointment.services.ts`. Payment confirmation is in `src/app/modules/payment/payment.services.ts`; payment sessions and queues are in `src/app/utils/paymentSession.ts`, `src/app/utils/queues.ts`, and `src/app/utils/cronJob.ts`. Meeting work is in `src/app/workers/googleMeet.workers.ts` and `src/app/modules/appointment/googleCalendar/googleCalendar.services.ts`.
 
-**Data and business rules.** Core rows are `Appointment`, `Schedule`, `DoctorSchedules`, `Payment`, `Refund`, and `PaymentReview`. Patients cannot book past or already-booked slots, and cannot have another active/completed appointment for the same schedule. A doctor may move their appointment from `SCHEDULED` to `CANCELED` or `INPROGRESS` to `COMPLETED`. An `ADMIN` can complete only an in-progress appointment marked `requiresAdminReview`. The service does not apply that same restriction to `SUPER_ADMIN`, which can submit any appointment status enum; **TODO: verify** whether this is intended. Cancellation frees the slot; if paid, a refund is queued. A paid appointment can be joined from its start time until 15 minutes after start.
+**Data and business rules.** Core rows are `Appointment`, `Schedule`, `DoctorSchedules`, `Payment`, `Refund`, and `PaymentReview`. Patients cannot book past or already-booked slots, and cannot have another active/completed appointment for the same schedule. A doctor may move their appointment from `SCHEDULED` to `CANCELED` or `INPROGRESS` to `COMPLETED`. An `ADMIN` can complete only an in-progress appointment marked `requiresAdminReview`. The service does not apply that same restriction to `SUPER_ADMIN`, which can submit any appointment status enum; Cancellation frees the slot; if paid, a refund is queued. A paid appointment can be joined from its start time until 15 minutes after start.
 
-**Validation and errors.** Create requires UUID `doctorId` and `scheduleId`; status update requires a valid `AppointmentStatus`; path IDs are UUID-validated on detail/join/status routes. Past/booked slots and duplicate active appointments return 400; missing records return 404; wrong doctor ownership is 403 on status update. Appointment list filters are not validated by Zod. **TODO: verify** exact allowed list query keys and intended concurrent booking behavior.
+**Validation and errors.** Create requires UUID `doctorId` and `scheduleId`; status update requires a valid `AppointmentStatus`; path IDs are UUID-validated on detail/join/status routes. Past/booked slots and duplicate active appointments return 400; missing records return 404; wrong doctor ownership is 403 on status update. Appointment list filters are not validated by Zod.
 
 ### 8.6 Stripe payments, refunds, and invoices
 
@@ -490,7 +486,7 @@ sequenceDiagram
 
 **Endpoints and data.** `/payment/my-payments`, `/payment/my-earnings`, `/payment/all`, `/payment/refunds`, `/payment/:paymentId/invoice`, `/payment/reviews`, and `/payment/review/:reviewId` read/write `Payment`, `Refund`, `PaymentReview`, and linked `Appointment` fields. There is no standalone payment-create endpoint; booking creates a payment.
 
-**Rules and errors.** Checkout requires a positive finite fee. Admin review requires a pending review and a paid payment. Approval marks payment `REFUND_PENDING`, creates a refund, and queues processing; rejection retains the paid state. A refund worker has five attempts with exponential backoff starting at five seconds. The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`, `payment_intent.payment_failed`, and `charge.refunded`; some events are only logged. The webhook rejects missing raw body/signature or invalid signatures with 400. Request filters are Zod-checked on list endpoints; review `decision` must be `PENDING`, `REFUND_APPROVED`, or `REFUND_REJECTED`, and `adminNote` must be 5–500 characters. **TODO: verify** whether `PENDING` should be accepted as an admin decision; it is included in the enum validation.
+**Rules and errors.** Checkout requires a positive finite fee. Admin review requires a pending review and a paid payment. Approval marks payment `REFUND_PENDING`, creates a refund, and queues processing; rejection retains the paid state. A refund worker has five attempts with exponential backoff starting at five seconds. The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`, `payment_intent.payment_failed`, and `charge.refunded`; some events are only logged. The webhook rejects missing raw body/signature or invalid signatures with 400. Request filters are Zod-checked on list endpoints; review `decision` must be `PENDING`, `REFUND_APPROVED`, or `REFUND_REJECTED`, and `adminNote` must be 5–500 characters.
 
 **Implementation note.** The webhook path is registered before JSON parsing so Stripe receives a `Buffer`. Stripe checkout uses `STRIPE_SUCCESS_URL` and `STRIPE_CANCEL_URL`; the application config does not validate these at startup.
 
@@ -524,7 +520,7 @@ sequenceDiagram
 
 **Files.** Health-tip logic is in `src/app/modules/healthTip/healthTip.routes.ts`, `src/app/modules/healthTip/healthTip.validation.ts`, `src/app/modules/healthTip/healthTip.controllers.ts`, and `src/app/modules/healthTip/healthTip.services.ts`; slug helper: `src/app/utils/getSlug.ts`.
 
-**Data and rules.** Uses `HealthTip`, `HealthTipView`, `User`, and a linked doctor profile. Content must be at least 50 characters; title 3–200; category 2–100; excerpt at most 500. Duplicate views are ignored. Only the author can update. The delete route allows doctors/admin roles, but the service scopes deletion to the current user as author. **TODO: verify** whether admin deletion should be able to remove another author's tip. The detail service does not filter out unpublished tips even though the list service does; **TODO: verify** the intended public visibility rule.
+**Data and rules.** Uses `HealthTip`, `HealthTipView`, `User`, and a linked doctor profile. Content must be at least 50 characters; title 3–200; category 2–100; excerpt at most 500. Duplicate views are ignored. Only the author can update. The delete route allows doctors/admin roles, but the service scopes deletion to the current user as author. The detail service does not filter out unpublished tips even though the list service does;
 
 ### 8.10 Administrator operations and dashboard metadata
 
@@ -536,7 +532,7 @@ sequenceDiagram
 
 **Endpoints and data.** `/admin/*`, `/meta/*`, `/schedule/*`, `/specialties/*`, admin doctor/patient/appointment/payment listing routes. These read/write user/profile state and aggregate `Appointment`, `Payment`, `Review`, `Prescription`, and report data.
 
-**Rules and errors.** `SUPER_ADMIN` is required to create/update/delete administrator accounts; admin or super-admin can read the admin list. Account deletion routes toggle `isDeleted` and corresponding `User.status`, and reject no-op transitions. Many list endpoints use generic `QueryBuilder` filtering without a Zod query schema; **TODO: verify** the supported filter fields for those routes.
+**Rules and errors.** `SUPER_ADMIN` is required to create/update/delete administrator accounts; admin or super-admin can read the admin list. Account deletion routes toggle `isDeleted` and corresponding `User.status`, and reject no-op transitions. Many list endpoints use generic `QueryBuilder` filtering without a Zod query schema;
 
 ## 9. Complete API Reference
 
@@ -563,10 +559,10 @@ Successful JSON responses generally use `{"success":true,"message":"...","data":
 | `POST /api/v1/user/create-doctor` | ADMIN or SUPER_ADMIN; Auth + JSON | Body: `name,email,password,contactNumber,address,registrationNumber,gender,appointmentFee,currentWorkingPlace,designation,qualification,specialties:string[]`; optional `experience:int>=0`. Validation runs before the role middleware. Example: `{"name":"Dr Example","email":"doctor@example.test","password":"<StrongPass1!>","contactNumber":"+8801000000000","address":"Dhaka","registrationNumber":"BMDC-12345","gender":"FEMALE","appointmentFee":800,"currentWorkingPlace":"Clinic","designation":"Consultant","qualification":"MBBS","specialties":[]}` | 201 `{success:true,message:"Doctor created successfully",data:null}` | 400 schema; 403 role; 409 duplicate email/registration number; 500 unexpected. |
 | `POST /api/v1/user/create-admin` | SUPER_ADMIN; Auth + JSON | `{name,email,password,contactNumber?:string,role:"ADMIN"|"SUPER_ADMIN"}`. Example: `{"name":"Admin Example","email":"admin@example.test","password":"<StrongPass1!>","role":"ADMIN"}` | 201 `{success:true,message:"Admin created successfully",data:{...}}` | 400 schema; 403 role; 409 duplicate email; 500 unexpected. |
 | `POST /api/v1/auth/login` | Public; JSON | `{email:string,password:string}`. Example: `{"email":"patient@example.test","password":"<password>"}` | 200 `{success:true,message:"User login successfull",data:{...profile}}`; sets access and refresh cookies. | 400 invalid credentials/inactive/password setup; 403 unverified; 429 rate limit; 500 unexpected. |
-| `POST /api/v1/auth/google` | Public; JSON | `{token:string}` Firebase ID token. Example: `{"token":"<FIREBASE_ID_TOKEN>"}` | 200 `{success:true,message:"Google login Successfull",data:null}`; sets cookies. | 500/provider verification error; 429 global limit. **TODO: verify** intended verified state for newly created Google users. |
+| `POST /api/v1/auth/google` | Public; JSON | `{token:string}` Firebase ID token. Example: `{"token":"<FIREBASE_ID_TOKEN>"}` | 200 `{success:true,message:"Google login Successfull",data:null}`; sets cookies. | 500/provider verification error; 429 global limit. |
 | `GET /api/v1/auth/refresh-token` | Refresh cookie required; no body | Cookie: `refreshToken=<JWT>`. Example: `GET /api/v1/auth/refresh-token` | 200 `{success:true,data:{accessToken:"<JWT>"}}`; sets access cookie. | 400 missing refresh token/inactive user; 500 invalid token or unexpected error as currently mapped. |
-| `POST /api/v1/auth/change-password` | Any authenticated role; Auth + JSON | `{oldPassword:string,newPassword:string}`. Example: `{"oldPassword":"<old>","newPassword":"<new>"}`. No route schema. | 200 `{success:true,data:null}` | 400 old password mismatch; 404 token/user path; **TODO: verify** password validation; 500 unexpected. |
-| `POST /api/v1/auth/set-password` | Intended for PATIENT; Auth + JSON. **TODO: verify** role guard; see auth notes. | `{password:string}`. Example: `{"password":"<new-password>"}`. No route schema. | 200 `{success:true,data:null}` if the guard passes. | Likely 403 due to the role argument; otherwise 400 already set, 404 user, or 500 unexpected. **TODO: verify** password validation. |
+| `POST /api/v1/auth/change-password` | Any authenticated role; Auth + JSON | `{oldPassword:string,newPassword:string}`. Example: `{"oldPassword":"<old>","newPassword":"<new>"}`. No route schema. | 200 `{success:true,data:null}` | 400 old password mismatch; 404 token/user path;  |
+| `POST /api/v1/auth/set-password` | Intended for PATIENT; Auth + JSON. see auth notes. | `{password:string}`. Example: `{"password":"<new-password>"}`. No route schema. | 200 `{success:true,data:null}` if the guard passes. | Likely 403 due to the role argument; otherwise 400 already set, 404 user, or 500 unexpected. |
 | `POST /api/v1/auth/forgot-password` | Public; JSON | `{email:string}`. Example: `{"email":"patient@example.test"}` | 200 `{success:true,message:"Email sent successfull",data:null}` | 400 unverified/inactive account; 404 account not found; email failure currently raises an app error; 500 unexpected. |
 | `POST /api/v1/auth/reset-password` | Public; JSON | Query `token:string`; body `{password:string}` (non-empty). Example: `POST /api/v1/auth/reset-password?token=<RESET_JWT>` with `{"password":"<new-password>"}` | 200 `{success:true,message:"Password reset successfully",data:null}` | 400 schema; 404 user for a valid token with a missing account; 500 invalid/expired token or unexpected error. |
 | `POST /api/v1/auth/verify-email/otp-send` | Public; JSON | `{email:string}`. Example: `{"email":"patient@example.test"}` | 200 `{success:true,message:"OTP send successful",data:null}` | 400 already verified; 404 missing user; 500 Redis/SMTP failure. |
@@ -579,13 +575,13 @@ Successful JSON responses generally use `{"success":true,"message":"...","data":
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/doctor` | Public; JSON response | Query `designation?,minFee?,maxFee?,gender?,page?,limit?,sortOrder?,sortBy?,specialty?`. Example: `?specialty=Cardiology&minFee=500&page=1&limit=10` | 200 paginated `{success:true,data:[doctors],meta:{...}}` | 400 query schema; 500 database error. |
 | `GET /api/v1/doctor/all` | ADMIN or SUPER_ADMIN; Auth | Same query fields as doctor list. Example: `?page=1&limit=10` | 200 paginated doctor rows including user data. | 400 query schema; 403 role; 500 unexpected. |
-| `GET /api/v1/doctor/my-doctors` | PATIENT; Auth | Query builder fields; example `?searchTerm=Dr&page=1&limit=10`. **TODO: verify** exact accepted filter keys. | 200 paginated `{success:true,data:[doctors],meta:{...}}` | 403 role; 500 unexpected. |
-| `GET /api/v1/doctor/patient-records` | DOCTOR; Auth | Query uses `searchTerm`, generic filters, `sortBy`, `sortOrder`, `page`, `limit`; example `?searchTerm=patient&page=1&limit=10`. **TODO: verify** supported filters. | 200 paginated patient records. | 403 role; 500 unexpected. |
+| `GET /api/v1/doctor/my-doctors` | PATIENT; Auth | Query builder fields; example `?searchTerm=Dr&page=1&limit=10`. | 200 paginated `{success:true,data:[doctors],meta:{...}}` | 403 role; 500 unexpected. |
+| `GET /api/v1/doctor/patient-records` | DOCTOR; Auth | Query uses `searchTerm`, generic filters, `sortBy`, `sortOrder`, `page`, `limit`; example `?searchTerm=patient&page=1&limit=10`. | 200 paginated patient records. | 403 role; 500 unexpected. |
 | `GET /api/v1/doctor/patient-records/:id` | DOCTOR; Auth | Path `id:UUID`; example `/patient-records/<PATIENT_UUID>` | 200 `{success:true,data:{patient,...}}` | 400 invalid UUID; 403 no appointment relationship; 404 patient; 500 unexpected. |
 | `GET /api/v1/doctor/profile` | DOCTOR; Auth | No body. | 200 `{success:true,data:{doctor profile,...}}` | 403 role; 404 profile; 500 unexpected. |
 | `GET /api/v1/doctor/:id` | PATIENT, DOCTOR, ADMIN, or SUPER_ADMIN; Auth | Path `id:UUID`; example `/doctor/<DOCTOR_UUID>` | 200 `{success:true,data:{doctor,reviews}}` | 400 invalid UUID; 403 role; 404 doctor; 500 unexpected. |
 | `POST /api/v1/doctor/suggestion` | Public; JSON | `{text:string}` non-empty. Example: `{"text":"I have a persistent cough"}` | 200 `{success:true,data:{response,specialties,doctors}}` | 400 schema; 502 invalid/unavailable AI result; 500 unexpected. |
-| `PATCH /api/v1/doctor` | DOCTOR, ADMIN, or SUPER_ADMIN; JSON or multipart; optional file `avatar` | Optional doctor profile fields: `name,contactNumber,address,experience,gender,registrationNumber,currentWorkingPlace,designation,qualification`; experience may be numeric text. Example form fields: `name=Dr Example`, `experience=8`; optional `avatar=<file>`. | 200 `{success:true,data:...}` | 400 Zod/file/provider error; 403 role; 404 doctor; 500 unexpected. **TODO: verify** admin update behavior because service looks up the doctor using the actor email. |
+| `PATCH /api/v1/doctor` | DOCTOR, ADMIN, or SUPER_ADMIN; JSON or multipart; optional file `avatar` | Optional doctor profile fields: `name,contactNumber,address,experience,gender,registrationNumber,currentWorkingPlace,designation,qualification`; experience may be numeric text. Example form fields: `name=Dr Example`, `experience=8`; optional `avatar=<file>`. | 200 `{success:true,data:...}` | 400 Zod/file/provider error; 403 role; 404 doctor; 500 unexpected. |
 | `DELETE /api/v1/doctor/:id` | ADMIN or SUPER_ADMIN; Auth + JSON | Path `id:UUID`; body `{isDelete:boolean}`. Example: `{"isDelete":true}` | 200 `{success:true,data:updatedDoctor}` | 400 schema/already suspended; 403 role; 404 doctor; 500 unexpected. |
 | `GET /api/v1/specialties` | Public | Query `searchTerm?,page?,limit?`; example `?searchTerm=heart&page=1&limit=10` | 200 paginated specialties. | 500 unexpected. |
 | `POST /api/v1/specialties` | ADMIN or SUPER_ADMIN; Auth + JSON | `{title:string,icon:string}`. Example: `{"title":"Cardiology","icon":"<icon-url-or-name>"}` | 200 `{success:true,data:specialty}` | 400 invalid/missing fields; 403 role; 500 unexpected. |
@@ -596,31 +592,31 @@ Successful JSON responses generally use `{"success":true,"message":"...","data":
 
 | Method and URL | Access / headers | Params, query, body; example request | Success response | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/patient` | ADMIN or SUPER_ADMIN; Auth | QueryBuilder query (searches name/email/contact/address); example `?searchTerm=patient&page=1&limit=10`. **TODO: verify** filter whitelist. | 200 paginated patient rows with health data and visit counts. | 403 role; 500 unexpected. |
+| `GET /api/v1/patient` | ADMIN or SUPER_ADMIN; Auth | QueryBuilder query (searches name/email/contact/address); example `?searchTerm=patient&page=1&limit=10`. | 403 role; 500 unexpected. |
 | `GET /api/v1/patient/profile` | PATIENT; Auth | No body. | 200 `{success:true,data:{patient,patientHealthData}}` | 403 role; 404 patient; 500 unexpected. |
 | `GET /api/v1/patient/:id` | ADMIN or SUPER_ADMIN; Auth | Path `id:UUID`; example `/patient/<PATIENT_UUID>` | 200 `{success:true,data:{patient,lastVisit,totalVisits,lastConsultant,...}}` | 400 invalid UUID; 403 role; 404 patient; 500 unexpected. |
-| `PATCH /api/v1/patient` | PATIENT; JSON or multipart; optional file `avatar` | Service reads `name?`, `contactNumber?`, `address?`, `patientHealthData?`, `medicalReport?`; body has no route schema. Example JSON fields: `{"name":"A Patient","contactNumber":"+8801000000000"}`; use multipart when sending `avatar`. | 200 `{success:true,data:{patient,patientHealthData,medicalReport}}` | 403 role; 400 upload/database errors; **TODO: verify** nested multipart encoding and accepted field constraints. |
+| `PATCH /api/v1/patient` | PATIENT; JSON or multipart; optional file `avatar` | Service reads `name?`, `contactNumber?`, `address?`, `patientHealthData?`, `medicalReport?`; body has no route schema. Example JSON fields: `{"name":"A Patient","contactNumber":"+8801000000000"}`; use multipart when sending `avatar`. | 200 `{success:true,data:{patient,patientHealthData,medicalReport}}` | 403 role; 400 upload/database errors; |
 | `DELETE /api/v1/patient/:id` | ADMIN or SUPER_ADMIN; Auth + JSON | Path `id:UUID`; body `{isDelete:boolean}`. Example `{"isDelete":true}` | 200 `{success:true,data:updatedPatient}` | 400 invalid/no-op transition; 403 role; 404 patient; 500 unexpected. |
 | `GET /api/v1/medical-report/my` | PATIENT; Auth | Query `searchTerm?,page?,limit?,sortBy?,sortOrder?`; example `?searchTerm=blood&page=1&limit=10` | 200 paginated report rows. | 400 validation; 403 role; 404 patient; 500 unexpected. |
 | `GET /api/v1/medical-report/:id` | PATIENT, DOCTOR, ADMIN, or SUPER_ADMIN; Auth | Path `id:UUID`; example `/medical-report/<REPORT_UUID>` | 200 `{success:true,data:report}` | 400 invalid ID; 403 patient ownership; 404 report; 500 unexpected. |
 | `POST /api/v1/medical-report` | PATIENT; multipart + Auth | Text field `reportName:string` (2–200); file field `reportFile`. Example: multipart `reportName=Blood test`, `reportFile=<PDF-or-image>` | 201 `{success:true,message:"Medical report created successfully",data:report}` | 400 validation/missing file; 403 role; 404 patient; 500 Cloudinary/database error. |
 | `DELETE /api/v1/medical-report/:id` | PATIENT; Auth | Path `id:UUID`; example `/medical-report/<REPORT_UUID>` | 200 `{success:true,data:null}` | 400 invalid ID; 403 not owner; 404 report; 500 Cloudinary/database error. |
 | `POST /api/v1/schedule` | ADMIN or SUPER_ADMIN; Auth + JSON | `{startDate:string,endDate:string,startTime:string,endTime:string}`; date `YYYY-MM-DD`, time `HH:mm`. Example `{"startDate":"2030-04-01","endDate":"2030-04-02","startTime":"09:00","endTime":"12:00"}` | 201 `{success:true,data:[created 30-minute slots]}` | 400 schema; 403 role; 500 unexpected. Start-time-after-end-time throws an ordinary `Error` and currently maps to 500. |
-| `GET /api/v1/schedule` | ADMIN or SUPER_ADMIN; Auth | Query service reads `startDate?`, `endDate?`, `sortBy?`, `sortOrder?`, `page?`, `limit?`; example `?startDate=2030-04-01&limit=30`. **TODO: verify** query validation. | 200 paginated schedules. | 403 role; 500 unexpected. |
-| `GET /api/v1/doctor-schedule` | DOCTOR; Auth | Query reads `startDate?`, `endDate?`, `sortBy?`, `sortOrder?`, `page?`, `limit?`; example `?page=1&limit=30`. No Zod schema. | 200 paginated available schedules. | 403 role; 500 unexpected. **TODO: verify** input constraints. |
-| `GET /api/v1/doctor-schedule/scheduled` | DOCTOR; Auth | Same query shape as available schedules. | 200 paginated assigned schedules with `isBooked`. | 403 role; 500 unexpected. **TODO: verify** input constraints. |
-| `GET /api/v1/doctor-schedule/:id` | PATIENT, ADMIN, or SUPER_ADMIN; Auth | Path `id` is doctor ID; query optionally `startDate,endDate,page,limit`; example `/<DOCTOR_UUID>?page=1&limit=10`. | 200 `{success:true,data:{doctor,doctorSchedules},meta:{...}}` | 403 role; 404 doctor; 500 unexpected. **TODO: verify** ID/query schemas. |
-| `POST /api/v1/doctor-schedule` | DOCTOR; Auth + JSON | `{schedules:string[]}` of schedule IDs. Example `{"schedules":["<SCHEDULE_UUID>"]}`. No Zod schema. | 201 `{success:true,data:null}` | 400 past schedule; 403 role; 404 doctor/schedule; 409 duplicate assignment; 500 unexpected. **TODO: verify** request schema. |
-| `DELETE /api/v1/doctor-schedule` | DOCTOR; Auth + JSON | `{schedules:string[]}` of assigned IDs. Example `{"schedules":["<SCHEDULE_UUID>"]}`. No Zod schema. | 200 `{success:true,data:null}` | 400 empty list/no deletable slots; 403 role; 404 none assigned; 500 unexpected. **TODO: verify** request schema. |
+| `GET /api/v1/schedule` | ADMIN or SUPER_ADMIN; Auth | Query service reads `startDate?`, `endDate?`, `sortBy?`, `sortOrder?`, `page?`, `limit?`; example `?startDate=2030-04-01&limit=30`. | 200 paginated schedules. | 403 role; 500 unexpected. |
+| `GET /api/v1/doctor-schedule` | DOCTOR; Auth | Query reads `startDate?`, `endDate?`, `sortBy?`, `sortOrder?`, `page?`, `limit?`; example `?page=1&limit=30`. No Zod schema. | 200 paginated available schedules. | 403 role; 500 unexpected.  |
+| `GET /api/v1/doctor-schedule/scheduled` | DOCTOR; Auth | Same query shape as available schedules. | 200 paginated assigned schedules with `isBooked`. | 403 role; 500 unexpected. |
+| `GET /api/v1/doctor-schedule/:id` | PATIENT, ADMIN, or SUPER_ADMIN; Auth | Path `id` is doctor ID; query optionally `startDate,endDate,page,limit`; example `/<DOCTOR_UUID>?page=1&limit=10`. | 200 `{success:true,data:{doctor,doctorSchedules},meta:{...}}` | 403 role; 404 doctor; 500 unexpected. |
+| `POST /api/v1/doctor-schedule` | DOCTOR; Auth + JSON | `{schedules:string[]}` of schedule IDs. Example `{"schedules":["<SCHEDULE_UUID>"]}`. No Zod schema. | 201 `{success:true,data:null}` | 400 past schedule; 403 role; 404 doctor/schedule; 409 duplicate assignment; 500 unexpected. |
+| `DELETE /api/v1/doctor-schedule` | DOCTOR; Auth + JSON | `{schedules:string[]}` of assigned IDs. Example `{"schedules":["<SCHEDULE_UUID>"]}`. No Zod schema. | 200 `{success:true,data:null}` | 400 empty list/no deletable slots; 403 role; 404 none assigned; 500 unexpected. |
 
 ### Appointments and payments
 
 | Method and URL | Access / headers | Params, query, body; example request | Success response | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/appointment` | ADMIN or SUPER_ADMIN; Auth | Query service reads `searchTerm,startDate,endDate,page,limit,sortBy,sortOrder` and generic filters; example `?startDate=2030-04-01&page=1&limit=10`. **TODO: verify** allowed filter keys. | 200 paginated appointments with doctor/patient/schedule. | 403 role; 500 unexpected. |
+| `GET /api/v1/appointment` | ADMIN or SUPER_ADMIN; Auth | Query service reads `searchTerm,startDate,endDate,page,limit,sortBy,sortOrder` and generic filters; example `?startDate=2030-04-01&page=1&limit=10`. | 200 paginated appointments with doctor/patient/schedule. | 403 role; 500 unexpected. |
 | `GET /api/v1/appointment/my-appointments` | PATIENT or DOCTOR; Auth | `searchTerm,startDate,endDate,page,limit,sortBy,sortOrder`; example `?page=1&limit=10`. | 200 paginated appointments scoped to current patient/doctor. | 403 role; 500 unexpected. |
 | `GET /api/v1/appointment/my-appointment/:id` | PATIENT or DOCTOR; Auth | Path `id:UUID`; example `/my-appointment/<APPOINTMENT_UUID>` | 200 `{success:true,data:{appointment,schedule,patient,doctor,payments}}` | 400 invalid UUID; 403 role; 404 record; 500 unexpected. |
-| `POST /api/v1/appointment` | PATIENT; Auth + JSON | `{doctorId:UUID,scheduleId:UUID}`. Example `{"doctorId":"<DOCTOR_UUID>","scheduleId":"<SCHEDULE_UUID>"}` | 200 `{success:true,data:{newAppointment,paymentId,amount,session_url}}` | 400 validation, past/booked slot, or existing appointment; 403 role; 404 patient/doctor/schedule; 500 Stripe/database error. **TODO: verify** concurrent booking behavior; the service checks `isBooked` before updating it. |
+| `POST /api/v1/appointment` | PATIENT; Auth + JSON | `{doctorId:UUID,scheduleId:UUID}`. Example `{"doctorId":"<DOCTOR_UUID>","scheduleId":"<SCHEDULE_UUID>"}` | 200 `{success:true,data:{newAppointment,paymentId,amount,session_url}}` | 400 validation, past/booked slot, or existing appointment; 403 role; 404 patient/doctor/schedule; 500 Stripe/database error. |
 | `POST /api/v1/appointment/:appointmentId/join` | DOCTOR or PATIENT; Auth | Path `appointmentId:UUID`; example `/appointment/<APPOINTMENT_UUID>/join` | 200 `{success:true,data:{meetingLink:string|null}}` | 400 not owner/not paid/wrong status/outside window; 403 role; 404 appointment; 409 concurrent join state; 500 unexpected. |
 | `PATCH /api/v1/appointment/status/:id` | ADMIN, SUPER_ADMIN, or DOCTOR; Auth + JSON | Path `id:UUID`; body `{status:AppointmentStatus}`. Example `{"status":"CANCELED"}` | 200 `{success:true,data:appointment}` | 400 invalid transition; 403 role/doctor ownership; 404 appointment; 409 status race; 500 unexpected. |
 | `GET /api/v1/payment/my-payments` | PATIENT; Auth | Query: `searchTerm?,status?:PaymentStatus,startDate?,endDate?,page?:digits,limit?:digits,sortBy?,sortOrder?:asc|desc`; example `?status=PAID&page=1&limit=10` | 200 `{success:true,data:{paid,due,transactions,payments},meta:{...}}` | 400 query schema; 403 role; 404 patient; 500 unexpected. |
@@ -635,7 +631,7 @@ Successful JSON responses generally use `{"success":true,"message":"...","data":
 
 | Method and URL | Access / headers | Params, query, body; example request | Success response | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/prescription` | ADMIN or SUPER_ADMIN; Auth | QueryBuilder pagination/filter fields; example `?page=1&limit=10`. **TODO: verify** filter whitelist. | 200 `{success:true,data:[prescriptions],meta:{...}}` | 403 role; 500 unexpected. |
+| `GET /api/v1/prescription` | ADMIN or SUPER_ADMIN; Auth | QueryBuilder pagination/filter fields; example `?page=1&limit=10`. | 200 `{success:true,data:[prescriptions],meta:{...}}` | 403 role; 500 unexpected. |
 | `GET /api/v1/prescription/my-prescriptions` | DOCTOR or PATIENT; Auth | Query reads search term/page/limit/sort fields; example `?searchTerm=patient&page=1&limit=10`. | 200 paginated prescriptions scoped to current user. | 403 role; 500 unexpected. |
 | `GET /api/v1/prescription/:id/pdf` | PATIENT, DOCTOR, ADMIN, or SUPER_ADMIN; Auth | Path `id:UUID`; example `/prescription/<PRESCRIPTION_UUID>/pdf` | 200 binary PDF attachment. | 400 patient/doctor ownership; 403 role; 404 prescription; 500 PDF error. |
 | `GET /api/v1/prescription/:id` | DOCTOR or PATIENT; Auth | Path `id:UUID`; example `/prescription/<PRESCRIPTION_UUID>` | 200 `{success:true,data:{prescription,appointment,medications,...}}` | 400 invalid UUID; 403 role; 404 scoped prescription; 500 unexpected. |
@@ -645,7 +641,7 @@ Successful JSON responses generally use `{"success":true,"message":"...","data":
 | `POST /api/v1/review` | PATIENT; Auth + JSON | `{doctorId:UUID,rating:number(1..5),comment:string(non-empty)}`. Example `{"doctorId":"<DOCTOR_UUID>","rating":5,"comment":"Helpful consultation"}` | 201 `{success:true,data:null}` | 400 schema; 403 no completed paid appointment; 409 already reviewed; 404 patient/doctor; 500 unexpected. |
 | `GET /api/v1/health-tip/my` | DOCTOR; Auth | Query reads search/category/page/limit/sort fields; example `?page=1&limit=10` | 200 `{success:true,data:{stats,tips},meta:{...}}` | 403 role; 500 unexpected. |
 | `GET /api/v1/health-tip` | Public | Query `searchTerm?,category?,page?,limit?,sortOrder?,sortBy?`; example `?category=Nutrition&page=1&limit=10` | 200 paginated published tips. | 400 query schema; 500 unexpected. |
-| `GET /api/v1/health-tip/:slug` | Public | Path `slug:string`; example `/health-tip/healthy-habits` | 200 `{success:true,data:tip-or-null}` | 400 path schema; 500 unexpected. **TODO: verify** published-only visibility; service currently does not filter the detail record by publication state. |
+| `GET /api/v1/health-tip/:slug` | Public | Path `slug:string`; example `/health-tip/healthy-habits` | 200 `{success:true,data:tip-or-null}` | 400 path schema; 500 unexpected. |
 | `POST /api/v1/health-tip` | DOCTOR; Auth + JSON | `{title:string(3..200),category:string(2..100),excerpt:string(max 500),content:string(min 50),icon?:string,isPublished?:boolean}`. | 201 `{success:true,data:healthTip}` | 400 schema; 403 role; 409 duplicate slug; 500 unexpected. |
 | `POST /api/v1/health-tip/:id/view` | DOCTOR, PATIENT, ADMIN, or SUPER_ADMIN; Auth | Path `id:UUID`; no body. Example `/health-tip/<TIP_UUID>/view` | 200 `{success:true,data:{counted:boolean}}` | 400 invalid ID; 403 role; 500 for a missing/unpublished tip (the service throws an untyped error). |
 | `PATCH /api/v1/health-tip/:slug` | DOCTOR; Auth + JSON | Path `slug`; optional fields from health-tip creation. Example `{"isPublished":false}` | 201 `{success:true,data:healthTip}` | 400 schema; 403 role; 404 missing/non-owned tip; 409 slug conflict; 500 unexpected. |
@@ -659,11 +655,11 @@ Successful JSON responses generally use `{"success":true,"message":"...","data":
 
 | Method and URL | Access / headers | Params, query, body; example request | Success response | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/admin` | ADMIN or SUPER_ADMIN; Auth | QueryBuilder fields; searches email and supports pagination/sorting. Example `?searchTerm=admin&page=1&limit=10`. **TODO: verify** filter whitelist. | 200 `{success:true,data:[admins],meta:{...}}` | 403 role; 500 unexpected. |
+| `GET /api/v1/admin` | ADMIN or SUPER_ADMIN; Auth | QueryBuilder fields; searches email and supports pagination/sorting. Example `?searchTerm=admin&page=1&limit=10`. | 200 `{success:true,data:[admins],meta:{...}}` | 403 role; 500 unexpected. |
 | `PATCH /api/v1/admin/:userId` | SUPER_ADMIN; Auth + JSON | Path `userId`; body `{name:string(min 3),contactNumber?:string(10..20),role:"ADMIN"|"SUPER_ADMIN"}`. Example `{"name":"Admin Example","role":"ADMIN"}` | 200 `{success:true,data:updatedUser}` | 400 schema; 403 role; 404 user/admin; 500 unexpected. |
 | `DELETE /api/v1/admin/:adminId` | SUPER_ADMIN; Auth + JSON | Path `adminId:UUID`; body `{isDelete:boolean}`. Example `{"isDelete":true}` toggles deleted/active. | 200 `{success:true,data:updatedAdmin}` | 400 schema or no-op transition; 403 role; 404 admin; 500 unexpected. |
 
-The routes above account for each route registered in `src/app.ts`, `src/app/routes/index.ts`, and the feature route files. Request schemas and response shapes marked `TODO: verify` are not fully specified by the attached runtime validation or handler code.
+The routes above account for each route registered in `src/app.ts`, `src/app/routes/index.ts`, and the feature route files. Request schemas and response shapes marked.
 
 ## 10. Middleware
 
@@ -680,7 +676,7 @@ The routes above account for each route registered in `src/app.ts`, `src/app/rou
 | `globalErrorHandler` | Maps AppError, Zod, and Prisma errors to JSON; attempts to clean uploaded Cloudinary files on failure. | Registered after the API and root route. |
 | `notFound` | Returns a JSON 404 for unmatched paths. | Last app middleware. |
 
-`rateLimitConfig.auth` and `rateLimitConfig.api` are defined in `src/app/config/rateLimit.ts`, but the current app mounts only the `global` configuration. The custom rate limiter's Redis-error comment says “fail open,” but the catch calls `next(err)`, which forwards the error to the global error handler instead of continuing the request. **TODO: verify** intended behavior during Redis outages.
+`rateLimitConfig.auth` and `rateLimitConfig.api` are defined in `src/app/config/rateLimit.ts`, but the current app mounts only the `global` configuration. The custom rate limiter's Redis-error comment says “fail open,” but the catch calls `next(err)`, which forwards the error to the global error handler instead of continuing the request.
 
 ## 11. Validation and Error Handling
 
@@ -711,7 +707,7 @@ Most controller JSON responses are produced by `sendResponse`:
 
 In development, `err` and `stack` contain details; in production they are `null`. Prisma known errors map unique constraint `P2002` to 409, missing record `P2025` to 404, and foreign-key constraint `P2003` to 400. Other known Prisma errors default to 400; initialization/unknown errors become 500. The not-found middleware uses a different response shape: `{success:false,message:"API NOT FOUND!",error:{path,message}}`. The rate limiter returns 429 with `retryAfter` and rate-limit headers.
 
-Some services throw ordinary `Error` rather than `AppError` for domain failures; those errors do not automatically receive a client-specific status and can become 500. See the TODO notes in the endpoint and feature sections for routes that need clearer validation/error contracts.
+Some services throw ordinary `Error` rather than `AppError` for domain failures; those errors do not automatically receive a client-specific status and can become 500.
 
 ## 12. Security Measures
 
@@ -744,11 +740,7 @@ The code does not install or mount Helmet, a general request sanitizer, or a CSR
 
 The OAuth callback URL configured with Google must resolve to `GET /api/google/callback` at this backend. The authorization route requests Calendar event and Meet space settings scopes. Background meeting creation expects valid OAuth credentials and a reachable Redis worker.
 
-## 14. Testing
-
-No automated test files or test script are present in the repository. `package.json` provides only `dev`, `build`, and `start`. There is currently no documented automated coverage for routes, services, database rules, or provider webhooks.
-
-## 15. Deployment
+## 14. Deployment
 
 1. Provision PostgreSQL and Redis, then configure every required environment variable from §5 in the runtime environment. Keep secrets outside the repository.
 2. Configure Stripe success/cancel browser destinations and register both webhook aliases if needed; configure Stripe to send the events the webhook handler processes.
@@ -765,37 +757,10 @@ No automated test files or test script are present in the repository. `package.j
 5. Set `NODE_ENV=production`, expose the configured `PORT` behind HTTPS, and configure the frontend origin to match `FRONTEND_URL`. The app sets `trust proxy` to one hop and production cookies to `.doctorsheba.org`; deployments on a different domain need the cookie-domain code adjusted.
 6. Monitor process logs and Redis/PostgreSQL/provider health. The server handles `SIGTERM`/`SIGINT` by closing its HTTP server, workers/queues, and Redis client, with a 25-second shutdown timeout.
 
-The checked-in `Dockerfile` uses Node 22 Alpine, exposes port 5000, and starts `pnpm dev`; it is a development-style container rather than a production build image. **TODO: verify** and create a production container command/image if Docker is the intended deployment target.
+The checked-in `Dockerfile` uses Node 22 Alpine, exposes port 5000, and starts `pnpm dev`; it is a development-style container rather than a production build image.
 
-## 16. Common Issues and Troubleshooting
 
-| Symptom | Checks |
-| --- | --- |
-| Server exits before listening | `src/server.ts` connects to Redis first. Check Redis host/port/auth and that required environment names are present. |
-| Prisma cannot connect or client is missing | Check `DATABASE_URL`, run `pnpm exec prisma generate`, and apply migrations with `pnpm exec prisma migrate dev` locally or `migrate deploy` in deployment. |
-| CORS or cookies fail in browser | Set `FRONTEND_URL` to the exact frontend origin. In production cookies require HTTPS, use `SameSite=None`, and are scoped to `.doctorsheba.org`. |
-| Stripe reports invalid signature | Ensure webhook requests reach `/webhook` or `/webhooks` with raw JSON bytes and the matching `STRIPE_WEBHOOK_SECRET`. Do not parse/re-serialize the body before signature verification. |
-| Checkout does not redirect correctly | Set `STRIPE_SUCCESS_URL` and `STRIPE_CANCEL_URL`; these names are not validated on startup. |
-| Email or OTP flow fails | Check SMTP host/port/user/password/from, TLS support on the configured port, and Redis availability for the two-minute OTP value. |
-| Firebase private key fails to parse | Set `FIREBASE_PRIVATE_KEY` with escaped `\n` line breaks. The Firebase config converts them to real newlines. |
-| Google meeting links are not created | Check Google OAuth redirect URL, scopes, refresh token, selected Calendar ID, Redis workers, and Google API permissions. Meeting creation is asynchronous after payment. |
-| Protected endpoint says token missing | Send the `accessToken` cookie or provide the raw token in `Authorization` (the current middleware does not strip `Bearer `). |
-| Rate limiting returns 429 | The active global limit is five requests per fifteen seconds per detected client IP. Check proxy forwarding and the `trust proxy` setting. |
 
-## 17. Possible Future Improvements
+## 14. Author
 
-- Add automated tests for validation, access control, appointment transitions, webhook idempotency, and refund recovery.
-- Add Zod schemas to currently unvalidated route bodies and query strings; document stable filter allowlists.
-- Make environment validation reflect truly optional integrations and validate checkout redirect URLs at startup.
-- Provide a safe, configurable first-admin bootstrap process and a documented seed command.
-- Make account verification behavior explicit for doctor/admin registration and Firebase-created users.
-- Add production security headers and a CSRF strategy suited to cookie-authenticated requests.
-- Add production Docker build stages and run the compiled `dist` server rather than the dev watcher.
-- Align response/error shapes and explicit status codes across all routes.
-- Remove refresh-token logging from the Google OAuth callback and keep provider credentials out of logs.
-
-## 18. Author and License
-
-- **Author:** Asraful (from `package.json`)
-- **License:** MIT (from `package.json`)
-- **Repository reference in the previous README:** [health-care-server](https://github.com/asrafulsgit/health-care-server)
+- **Author:** Asraful

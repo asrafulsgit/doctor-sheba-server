@@ -1,4 +1,4 @@
-import { addDays, addMinutes, addHours, format, parseISO } from "date-fns";
+import { addDays, addMinutes, parseISO } from "date-fns";
 import { prisma } from "../../shared/prisma";
 import QueryBuilder from "../../utils/queryBuilder";
 import {
@@ -8,7 +8,7 @@ import {
 
 const createScheduleService = async (payload: Record<string, string>) => {
   const { startDate, endDate, startTime, endTime } = payload;
-   
+
   const currentDate = parseISO(startDate);
   const lastDate = parseISO(endDate);
   const end = parseTimeTo24Hour(endTime);
@@ -22,7 +22,7 @@ const createScheduleService = async (payload: Record<string, string>) => {
   // Validate working time
   const startMinutes = start.hour * 60 + start.minute;
   const endMinutes = endHour * 60 + end.minute;
-   
+
   if (startMinutes >= endMinutes) {
     throw new Error("Start time must be before end time");
   }

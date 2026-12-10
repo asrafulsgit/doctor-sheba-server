@@ -1,4 +1,3 @@
-// invoice-pdf-generator.ts
 import PDFDocument from "pdfkit";
 import path from "path";
 import { format } from "date-fns";
@@ -21,7 +20,7 @@ interface Doctor {
 
 interface Appointment {
   id: string;
-  date: string; 
+  date: string;
   time: string; // "10:30 AM – 11:00 AM"
   type: string;
 }
@@ -41,12 +40,12 @@ interface Payment {
 }
 
 interface CompanySettings {
-  name: string; 
-  nameAccent?: string; 
-  logo?: string | Buffer; 
+  name: string;
+  nameAccent?: string;
+  logo?: string | Buffer;
   tagline?: string;
   thankYou?: string;
-  footer?: string; 
+  footer?: string;
   supportEmail?: string;
 }
 
@@ -75,7 +74,7 @@ const defaultColors = {
 const defaultSettings: CompanySettings = {
   name: "Doctor",
   nameAccent: "Sheba",
-  logo: "https://i.ibb.co.com/hFqGjh62/logo.png", 
+  logo: "https://i.ibb.co.com/hFqGjh62/logo.png",
   tagline: "Your healthcare, made simpler.",
   thankYou: "Thank you for choosing DoctorSheba.",
   footer:
