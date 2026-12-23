@@ -1,23 +1,6 @@
-import { google } from "googleapis";
 import { envVars } from "../../../config";
 import { randomUUID } from "crypto";
-import { Request, Response } from "express";
-
-const oauth2Client = new google.auth.OAuth2(
-  envVars.GOOGLE_CLIENT_ID,
-  envVars.GOOGLE_CLIENT_SECRET,
-  envVars.GOOGLE_REDIRECT_URI,
-);
-
-oauth2Client.setCredentials({
-  refresh_token: envVars.GOOGLE_REFRESH_TOKEN,
-});
-
-const calendar = google.calendar({
-  version: "v3",
-  auth: oauth2Client,
-});
-
+import { calendar, oauth2Client } from "../../../config/googleCalender";
 interface CreateMeetingInput {
   appointmentId: string;
   doctorName: string;
@@ -74,8 +57,6 @@ export const createGoogleMeet = async (data: CreateMeetingInput) => {
   };
 };
 
-
-
 export const getGoogleMeet = async (eventId: string) => {
   const response = await calendar.events.get({
     calendarId: process.env.GOOGLE_CALENDAR_ID || "primary",
@@ -108,8 +89,6 @@ export const getGoogleMeet = async (eventId: string) => {
     accessType: updatedSpace?.config?.accessType,
   };
 };
-
-
 
 export const makeMeetingPublic = async (meetLink: string) => {
   const meetingCode = new URL(meetLink).pathname
@@ -148,32 +127,4 @@ export const makeMeetingPublic = async (meetLink: string) => {
   });
 
   return updatedSpace;
-};
-
-export const googleAuth = async (req: Request, res: Response) => {
-  const authUrl = oauth2Client.generateAuthUrl({
-    access_type: "offline",
-    prompt: "consent",
-    scope: [
-      "https://www.googleapis.com/auth/calendar.events",
-      "https://www.googleapis.com/auth/meetings.space.settings"
-    ],
-  });
-
-  res.redirect(authUrl);
-};
-
-export const googleCallback = async (req: Request, res: Response) => {
-  try {
-    const code = req.query.code as string;
-
-    const { tokens } = await oauth2Client.getToken(code);
-
-    console.log("REFRESH TOKEN:", tokens.refresh_token);
-
-    res.send("Google authorization successful! Check your backend console.");
-  } catch (error) {
-    console.error("Google OAuth error:", error);
-    res.status(500).send("Google authorization failed");
-  }
 };

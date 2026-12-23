@@ -11,8 +11,6 @@ import "./app/workers/refund.workers";
 import { stripeWebhook } from "./app/modules/payment/payment.services";
 import rateLimitConfig from "./app/config/rateLimit";
 import { createRateLimitMiddleware } from "./app/middlewares/rateLimiter";
-import { googleRouter } from "./app/modules/appointment/googleCalendar/googleCalender.routes";
-
 const app: Application = express();
 
 app.post(
@@ -36,7 +34,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(createRateLimitMiddleware(rateLimitConfig.global));
-app.use(googleRouter);
+// app.use(googleRouter);
 app.use("/api/v1", router);
 
 app.get("/", (req: Request, res: Response) => {
