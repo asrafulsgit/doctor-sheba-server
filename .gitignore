@@ -9,4 +9,4 @@ dist
 /src/generated/prisma
 
 /src/generated/prisma
-/src/app/modules/appointment/googleCalendar/googleCalendar.routes
+/src/app/modules/appointment/googleCalendar/googleCalender.routes.ts
