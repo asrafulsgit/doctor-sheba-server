@@ -148,8 +148,6 @@ const setPasswordService = async (userId: string, password: string) => {
     },
   });
 
-  if (!user) throw new AppError(httpStatus.NOT_FOUND, "User not found");
-
   if (!user.needPasswordChange) {
     throw new AppError(
       httpStatus.BAD_REQUEST,
@@ -168,6 +166,7 @@ const setPasswordService = async (userId: string, password: string) => {
     },
     data: {
       password: hashedPassword,
+      needPasswordChange : false
     },
   });
 };
@@ -348,39 +347,58 @@ const verifyEmailOPTVerificationService = async (
   ]);
 };
 
-const googleLoginService = async (token: string) => {
-  const decodeToken = await firebaseAdmin.auth().verifyIdToken(token);
-  const { email, name, picture } = decodeToken;
-  let user;
-  user = await prisma.user.findUnique({
-    where: {
-      email,
-    },
-  });
+const googleLoginService = async (idToken: string) => {
+  const decoded = await firebaseAdmin
+    .auth()
+    .verifyIdToken(idToken)
+    .catch(() => {
+      throw new AppError(httpStatus.UNAUTHORIZED, "Invalid Google token");
+    });
+
+  const { email, name, picture, email_verified, firebase } = decoded;
+
+  // 2. Accept only Google sign-in with a verified email
+  if (!email || !email_verified || firebase.sign_in_provider !== "google.com") {
+    throw new AppError(
+      httpStatus.UNAUTHORIZED,
+      "A verified Google account is required",
+    );
+  }
+
+  let user = await prisma.user.findUnique({ where: { email } });
+
   if (!user) {
     user = await prisma.$transaction(async (tnx) => {
       const newUser = await tnx.user.create({
-        data: {
-          email: email as string,
-          needPasswordChange: true,
-        },
+        data: { email, isVerified: true, needPasswordChange: true },
       });
       await tnx.patient.create({
         data: {
-          email: email as string,
-          name: name as string,
+          email,
+          name: name || email.split("@")[0],
+          profilePhoto: picture,
         },
       });
       return newUser;
     });
   }
-  const tokenPayload = {
-    id: user.id,
-    role: user.role,
-    email: user.email,
-  };
-  const tokens = getTokens(tokenPayload);
-  return tokens;
+
+  if (user.status !== UserStatus.ACTIVE) {
+    throw new AppError(httpStatus.FORBIDDEN, `User is ${user.status}`);
+  }
+
+  if (!user.isVerified) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data:
+        user.role === UserRole.PATIENT
+          ? { isVerified: true, password: null, needPasswordChange: true }
+          : { isVerified: true },
+    });
+  }
+
+  const tokens = getTokens({ id: user.id, role: user.role, email: user.email });
+  return { tokens };
 };
 
 export const authServices = {

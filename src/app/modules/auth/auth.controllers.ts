@@ -141,12 +141,12 @@ const verifyEmailOTPVerificationController = catchAsync(
 const authGoogleLoginController = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const tokenId = req.body.token as string;
-    const tokens = await authServices.googleLoginService(tokenId);
+    const { tokens } = await authServices.googleLoginService(tokenId);
     setCookies(res, tokens);
     sendResponse(res, {
       success: true,
       statusCode: httpStatus.OK,
-      message: "Google login Successfull",
+      message: "Google login successful",
       data: null,
     });
   },

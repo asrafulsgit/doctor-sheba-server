@@ -15,7 +15,11 @@ router.post(
 );
 
 // google login (register)
-router.post("/google", authControllers.authGoogleLoginController);
+router.post(
+  "/google",
+  validateRequest(authValidators.googleLoginValidation),
+  authControllers.authGoogleLoginController,
+);
 
 // get new access token by refresh token
 router.get("/refresh-token", authControllers.getAccessTokenController);
@@ -24,13 +28,15 @@ router.get("/refresh-token", authControllers.getAccessTokenController);
 router.post(
   "/change-password",
   authentication(...Object.values(UserRole)),
+  validateRequest(authValidators.changePasswordValidation),
   authControllers.authChangePasswordController,
 );
 
 // set password for google login patients
 router.post(
   "/set-password",
-  authentication(...Object.values(UserRole.PATIENT)),
+  authentication(UserRole.PATIENT),
+  validateRequest(authValidators.passwordValidation),
   authControllers.authSetPasswordController,
 );
 
@@ -58,7 +64,7 @@ router.post(
   authControllers.verifyEmailOTPVerificationController,
 );
 
-// logout (clear tokens)
+// logout
 router.post("/logout", authControllers.authLogoutController);
 
 export const authRouter = router;
